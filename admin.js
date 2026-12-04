@@ -5,7 +5,7 @@ const ADMINS = [
   {
     "admin_name": "Главный администратор",
     "admin_level": 5,
-    "admin_token": "1Y6QLQHT0JZRS2GK",
+    "admin_token": "6ZW027KA7O61PDE1",
     "permissions": {
       "reviewAds": true,
       "viewRestricted": true,
