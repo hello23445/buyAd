@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-04T14:13:09.945Z",
+  "updatedAt": "2026-12-04T15:19:49.590Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -23,12 +23,13 @@
       "telegramId": "8085105056",
       "fallbackId": "",
       "tokens": [
-        "GoYy3n2oRheOiByJ"
+        "GoYy3n2oRheOiByJ",
+        "JRNH7ZOTKXN4J26B"
       ],
       "firstSeenAt": "2026-11-05T09:55:18.950Z",
-      "registeredAt": null,
-      "lastLoginAt": "2026-11-26T17:49:32.771Z",
-      "loginCount": 132,
+      "registeredAt": "2026-12-04T15:19:49.590Z",
+      "lastLoginAt": "2026-12-04T15:19:49.590Z",
+      "loginCount": 133,
       "punishments": [
         {
           "id": "warning:warn_1793397972535_0_l9uat",
@@ -347,7 +348,7 @@
           "adminLevel": 0
         }
       ],
-      "lastSeenToken": "GoYy3n2oRheOiByJ",
+      "lastSeenToken": "JRNH7ZOTKXN4J26B",
       "statsUpdatedAt": "2026-11-10T11:56:06.831Z",
       "adCreatedCount": 3,
       "lastAdCreatedAt": "2026-11-19T19:43:41.039Z"
