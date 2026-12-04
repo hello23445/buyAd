@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-04T15:24:01.612Z",
+  "updatedAt": "2026-12-04T15:24:43.195Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -384,7 +384,8 @@
           "reason": "Xıyar",
           "adminName": "Главный администратор",
           "adminNameHidden": false,
-          "adminLevel": 5
+          "adminLevel": 5,
+          "removedAt": "2026-12-04T15:24:43.195Z"
         }
       ],
       "lastSeenToken": "CSTLQPHTRC5NI5SE",
