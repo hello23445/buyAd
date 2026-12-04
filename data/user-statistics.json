@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-04T15:21:59.031Z",
+  "updatedAt": "2026-12-04T15:24:01.612Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -372,6 +372,19 @@
           "adminName": "Главный администратор",
           "adminNameHidden": false,
           "adminLevel": 0
+        },
+        {
+          "id": "account_ban:8085105056:1796397841612",
+          "kind": "account_ban",
+          "identifier": "8085105056",
+          "identifierType": "telegram_id",
+          "issuedAt": "2026-12-04T15:24:01.612Z",
+          "expiresAt": "",
+          "durationDays": null,
+          "reason": "Xıyar",
+          "adminName": "Главный администратор",
+          "adminNameHidden": false,
+          "adminLevel": 5
         }
       ],
       "lastSeenToken": "CSTLQPHTRC5NI5SE",
