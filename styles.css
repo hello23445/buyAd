@@ -2404,3 +2404,13 @@ body.remote-reload-lock { overflow: hidden !important; }
 .available-command-name { color:var(--accent-color,#aab8ff); font-size:14px; font-weight:800; }
 .available-command-structure { font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
 .available-command-description { color:var(--hint-color,#8993a8); font-size:12px; line-height:1.4; }
+
+
+/* Allow copying/selecting text inside admin user tables on touch devices. */
+.users-table-selectable,
+.users-table-selectable th,
+.users-table-selectable td {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default;
+}
