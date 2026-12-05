@@ -6422,7 +6422,8 @@ document.addEventListener('click', (e) => {
           telegramId: String(item.telegramId || ''),
           token: (tokensById.get(String(item.telegramId || '')) || []).join(', ') || '—',
           ipHash: String(item.ipHash || ''),
-          suspicion: String(item.suspicion || '')
+          suspicion: String(item.suspicion || ''),
+          reasons: Array.isArray(item.reasons) ? item.reasons.map(reason => String(reason || '')) : []
         })));
         return;
       }
