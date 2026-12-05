@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json();
-    if (body.consentVersion !== "2026-11-03") {
+    if (body.consentVersion !== "2026-12-05") {
       return Response.json({ error: "Privacy notice consent is required" }, { status: 403, headers: corsHeaders });
     }
     const { telegramId } = await verifyTelegramInitData(String(body.initData || ""), Deno.env.get("TELEGRAM_BOT_TOKEN") || "");
