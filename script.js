@@ -6361,7 +6361,7 @@ document.addEventListener('click', (e) => {
         return;
       }
       if (command === '/cblock' || command === '/uncblock') {
-        const min = command === '/cblock' ? 5 : 3;
+        const min = command === '/cblock' ? 5 : 2;
         if (command === '/cblock' ? args.length < min : args.length !== min) return commandError(command);
         const typeCode = args[0], type = ({'1':'token','2':'telegramId','3':'ip'})[typeCode], identifier = args[1];
         if (!type) throw new Error('Тип идентификатора должен быть 1, 2 или 3.');
