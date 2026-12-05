@@ -6073,6 +6073,12 @@ document.addEventListener('click', (e) => {
       'Показаны совпадения IP и технические сигналы за последние 10 минут. Быстрые действия, нажатие Ctrl+Shift+I и совпадение IP не доказывают нарушение — проверяйте контекст вручную.',
       'IP matches and technical signals from the last 10 minutes are shown. Fast actions, Ctrl+Shift+I, and shared IPs do not prove abuse; review the context manually.'
     );
+    if (!telemetryAvailable) {
+      note.textContent += buyAdUiText(
+        ' Техническая таблица ещё не активирована: необходимо применить SQL-миграцию Supabase.',
+        ' The technical events table is not active yet: apply the Supabase SQL migration.'
+      );
+    }
     root.appendChild(note);
     const wrap = document.createElement('div');
     wrap.className = 'users-table-selectable';
