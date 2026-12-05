@@ -9,3 +9,9 @@ verify_jwt = false
 
 [functions.diagnose-ip-headers]
 verify_jwt = false
+
+[functions.record-security-events]
+verify_jwt = false
+
+[functions.list-suspicious-users]
+verify_jwt = false
