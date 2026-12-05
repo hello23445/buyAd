@@ -2134,7 +2134,11 @@ async function fetchCrystals() {
     const userID = getUserID();
     const res = await fetch(`${GAS_SYS_URL}?action=getUserCrystals&userID=${userID}`);
     const data = await res.json();
+    const previousServerCrystals = currentCrystals;
     currentCrystals = data.crystals || 0;
+    if (previousServerCrystals > 0 && currentCrystals - previousServerCrystals >= 10000 && currentCrystals >= previousServerCrystals * 10) {
+      window.BuyAdSecurityTelemetry?.record('crystal_balance_jump', { delta: currentCrystals - previousServerCrystals });
+    }
     localStorage.setItem('crystals', String(currentCrystals));
     return currentCrystals;
   } catch (e) {
@@ -2165,7 +2169,11 @@ async function updateCrystalsInGAS(amount, isAdd = true) {
     const res = await fetch(`${GAS_SYS_URL}?action=${action}&userID=${userID}&amount=${amount}`);
     const data = await res.json();
     if (data.success) {
+      const previousServerCrystals = currentCrystals;
       currentCrystals = data.newCrystals;
+      if (previousServerCrystals > 0 && currentCrystals - previousServerCrystals >= 10000 && currentCrystals >= previousServerCrystals * 10) {
+        window.BuyAdSecurityTelemetry?.record('crystal_balance_jump', { delta: currentCrystals - previousServerCrystals });
+      }
       localStorage.setItem('crystals', String(currentCrystals));
       return true;
     }
@@ -3193,7 +3201,10 @@ $('btn-create-ad').onclick = async () => {
     });
 
     const result = await response.json();
-    if (!result.success) throw new Error(result.error || 'Failed to save');
+    if (!result.success) {
+      window.BuyAdSecurityTelemetry?.record('server_rejection', { action });
+      throw new Error(result.error || 'Failed to save');
+    }
 
     if (editMode && editStatus !== 'rejected') {
       if (costDifference > 0) {
@@ -3212,6 +3223,7 @@ $('btn-create-ad').onclick = async () => {
     $('crystals-now').textContent = formatNumber(currentCrystals);
     $('crystals-in-create').textContent = formatNumber(currentCrystals);
     recordCurrentIpHistory(editMode ? 'ad_updated' : 'ad_created');
+    window.BuyAdSecurityTelemetry?.record(editMode ? 'ad_updated' : 'ad_created');
 
     if (!editMode && window.BuyAdWarnings?.recordAdCreated) {
       window.BuyAdWarnings.recordAdCreated({ adId: adName, platform: selectedPlatform });
@@ -5487,7 +5499,7 @@ document.addEventListener('click', (e) => {
     '/warn': '/warn Telegram_ID/Токен Причина Количество(1-3) no/yes — no скрывает имя администратора, yes показывает.',
     '/unwarn': '/unwarn Telegram_ID/Токен — Снимает предупреждения.',
     '/users': '/users — Показывает таблицу пользователей из Google Sheets.',
-    '/plist': '/plist — Показывает подозрительные аккаунты с совпадающими IP-хешами.',
+    '/plist': '/plist — Показывает IP-совпадения и агрегированные технические сигналы безопасности.',
     '/user': '/user Telegram_ID/Токен_пользователя — Показывает данные одного пользователя.',
     '/t_notify': '/t_notify [Telegram_ID/Токен] Сообщение Время_в_секундах no/yes — Баннер всем активным пользователям или выбранному пользователю. yes — «Главный администратор», no — «Администрация».',
     '/app': '/app [1] [2] [3] [4] [5] [6] — 1: создание рекламы (1 выкл., 2 вкл.); 2: редактирование рекламы (1 выкл., 2 вкл.); 3: платежи (1 выкл., 2 вкл.); 4: рефералы (1 выкл., 2 вкл.); 5: приложение (1 закрыть, 2 открыть); 6: обращения к GAS (1 выкл., 2 вкл.). Пример: /app 2 2 2 2 2 2 — включить всё.',
