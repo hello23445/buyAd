@@ -29,19 +29,19 @@ const ADMINS = [
     }
   },
   {
-    "admin_name": "Ja",
-    "admin_token": "GoYy3n2oRheOiByJ",
-    "admin_level": 1,
+    "admin_name": "Администратор 3 уровня",
+    "admin_level": 3,
+    "admin_token": "1LJPUBXN5L9PH7S8",
     "permissions": {
       "reviewAds": true,
-      "viewRestricted": false,
-      "viewUserStatistics": false,
-      "banToken": false,
-      "unban": false,
-      "unbanTelegramId": false,
+      "viewRestricted": true,
+      "viewUserStatistics": true,
+      "banToken": true,
+      "unban": true,
+      "unbanTelegramId": true,
       "unbanIp": false,
-      "restrictAds": false,
-      "banTelegramId": false,
+      "restrictAds": true,
+      "banTelegramId": true,
       "banIp": false,
       "globalCreateToggle": false,
       "manageAdmins": false,
@@ -49,11 +49,10 @@ const ADMINS = [
       "hideNameOnRejection": false,
       "hideNameOnBan": false,
       "viewOwnIp": false,
-      "kickUser": false,
-      "issueWarnings": false,
-      "removeWarnings": false
-    },
-    "custom_permissions": true
+      "kickUser": true,
+      "issueWarnings": true,
+      "removeWarnings": true
+    }
   }
 ];
 
