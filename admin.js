@@ -27,6 +27,59 @@ const ADMINS = [
       "issueWarnings": true,
       "removeWarnings": true
     }
+  },
+  {
+    "admin_name": "Администратор 3 уровня",
+    "admin_level": 3,
+    "admin_token": "1LJPUBXN5L9PH7S8",
+    "permissions": {
+      "reviewAds": true,
+      "viewRestricted": true,
+      "viewUserStatistics": true,
+      "banToken": true,
+      "unban": true,
+      "unbanTelegramId": true,
+      "unbanIp": false,
+      "restrictAds": true,
+      "banTelegramId": true,
+      "banIp": false,
+      "globalCreateToggle": false,
+      "manageAdmins": false,
+      "changeOwnLevelLocally": false,
+      "hideNameOnRejection": false,
+      "hideNameOnBan": false,
+      "viewOwnIp": false,
+      "kickUser": true,
+      "issueWarnings": true,
+      "removeWarnings": true
+    }
+  },
+  {
+    "admin_name": "Jk",
+    "admin_level": 4,
+    "admin_token": "I9TLF1VYQVNZNYXY",
+    "permissions": {
+      "reviewAds": true,
+      "viewRestricted": true,
+      "viewUserStatistics": true,
+      "banToken": true,
+      "unban": true,
+      "unbanTelegramId": true,
+      "unbanIp": true,
+      "restrictAds": true,
+      "banTelegramId": true,
+      "banIp": true,
+      "globalCreateToggle": true,
+      "manageAdmins": false,
+      "changeOwnLevelLocally": false,
+      "hideNameOnRejection": false,
+      "hideNameOnBan": false,
+      "viewOwnIp": true,
+      "kickUser": true,
+      "issueWarnings": true,
+      "removeWarnings": true
+    },
+    "custom_permissions": true
   }
 ];
 
