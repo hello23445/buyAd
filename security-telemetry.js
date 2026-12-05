@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const CONSENT_VERSION = "2026-12-05";
+  const CONSENT_VERSION = "2026-12-05-v2";
   const CONSENT_KEY = "buyAdIpHistoryConsent";
   const config = () => window.BUYAD_SUPABASE_CONFIG || {};
   const tg = () => window.Telegram?.WebApp;
