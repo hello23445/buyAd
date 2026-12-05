@@ -6009,6 +6009,7 @@ document.addEventListener('click', (e) => {
       return;
     }
     const wrap = document.createElement('div');
+    wrap.className = 'users-table-selectable';
     wrap.style.overflowX = 'auto';
     wrap.style.maxWidth = '100%';
     wrap.style.borderRadius = '12px';
@@ -6039,6 +6040,8 @@ document.addEventListener('click', (e) => {
         td.style.borderBottom = '1px solid var(--border-color, #30394d)';
         td.style.verticalAlign = 'top';
         td.style.overflowWrap = 'anywhere';
+        td.style.userSelect = 'text';
+        td.style.webkitUserSelect = 'text';
         tr.appendChild(td);
       });
       tbody.appendChild(tr);
