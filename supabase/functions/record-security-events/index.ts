@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405, headers: corsHeaders });
   try {
     const body = await req.json();
-    if (body.consentVersion !== "2026-12-05") {
+    if (body.consentVersion !== "2026-12-05-v2") {
       return Response.json({ error: "Updated privacy consent is required" }, { status: 403, headers: corsHeaders });
     }
     const { telegramId } = await verifyTelegramInitData(String(body.initData || ""), Deno.env.get("TELEGRAM_BOT_TOKEN") || "");
@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
         event_data: safeData(type, event?.data),
         occurred_at: occurredAt.toISOString(),
         expires_at: new Date(now + 30 * 86400000).toISOString(),
-        consent_version: "2026-12-05"
+        consent_version: "2026-12-05-v2"
       }];
     });
     if (rows.length) {
