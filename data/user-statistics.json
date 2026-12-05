@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-05T22:46:09.980Z",
+  "updatedAt": "2026-12-05T22:49:49.271Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -668,7 +668,8 @@
           "reason": "cheat",
           "adminName": "Главный администратор",
           "adminNameHidden": false,
-          "adminLevel": 5
+          "adminLevel": 5,
+          "removedAt": "2026-12-05T22:49:49.271Z"
         }
       ],
       "lastSeenToken": "I9TLF1VYQVNZNYXY",
