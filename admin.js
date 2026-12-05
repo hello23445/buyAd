@@ -29,19 +29,19 @@ const ADMINS = [
     }
   },
   {
-    "admin_name": "Администратор 3 уровня",
-    "admin_level": 3,
-    "admin_token": "1LJPUBXN5L9PH7S8",
+    "admin_name": "Ja",
+    "admin_token": "GoYy3n2oRheOiByJ",
+    "admin_level": 1,
     "permissions": {
       "reviewAds": true,
-      "viewRestricted": true,
-      "viewUserStatistics": true,
-      "banToken": true,
-      "unban": true,
-      "unbanTelegramId": true,
+      "viewRestricted": false,
+      "viewUserStatistics": false,
+      "banToken": false,
+      "unban": false,
+      "unbanTelegramId": false,
       "unbanIp": false,
-      "restrictAds": true,
-      "banTelegramId": true,
+      "restrictAds": false,
+      "banTelegramId": false,
       "banIp": false,
       "globalCreateToggle": false,
       "manageAdmins": false,
@@ -49,35 +49,9 @@ const ADMINS = [
       "hideNameOnRejection": false,
       "hideNameOnBan": false,
       "viewOwnIp": false,
-      "kickUser": true,
-      "issueWarnings": true,
-      "removeWarnings": true
-    }
-  },
-  {
-    "admin_name": "Ja",
-    "admin_token": "GoYy3n2oRheOiByJ",
-    "admin_level": 4,
-    "permissions": {
-      "reviewAds": true,
-      "viewRestricted": true,
-      "viewUserStatistics": true,
-      "banToken": true,
-      "unban": true,
-      "unbanTelegramId": true,
-      "unbanIp": true,
-      "restrictAds": true,
-      "banTelegramId": true,
-      "banIp": true,
-      "globalCreateToggle": true,
-      "manageAdmins": false,
-      "changeOwnLevelLocally": false,
-      "hideNameOnRejection": false,
-      "hideNameOnBan": false,
-      "viewOwnIp": true,
-      "kickUser": true,
-      "issueWarnings": true,
-      "removeWarnings": true
+      "kickUser": false,
+      "issueWarnings": false,
+      "removeWarnings": false
     },
     "custom_permissions": true
   }
