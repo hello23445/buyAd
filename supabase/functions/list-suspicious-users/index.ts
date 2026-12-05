@@ -150,7 +150,20 @@ Deno.serve(async (req) => {
       console.warn("Security telemetry table is unavailable; returning IP matches only:", telemetryError);
     }
 
-    results.push(...resultById.values());
+    // Merge repeated explanations into one line and show how many times the same
+    // signal recurred for this account (for example: "Рецидив x3").
+    for (const item of resultById.values()) {
+      const reasonCounts = new Map<string, number>();
+      for (const reason of item.reasons) {
+        const normalized = String(reason || "").trim();
+        if (!normalized) continue;
+        reasonCounts.set(normalized, (reasonCounts.get(normalized) || 0) + 1);
+      }
+      item.reasons = [...reasonCounts.entries()].map(([reason, count]) =>
+        count > 1 ? reason + "\\nРецидив x" + count : reason
+      );
+      results.push(item);
+    }
     results.sort((a, b) => b.sharedAccounts - a.sharedAccounts || a.telegramId.localeCompare(b.telegramId));
     await supabase.from("ip_history_admin_audit").insert({
       admin_telegram_id: telegramId,
