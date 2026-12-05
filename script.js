@@ -5487,6 +5487,7 @@ document.addEventListener('click', (e) => {
     '/warn': '/warn Telegram_ID/Токен Причина Количество(1-3) no/yes — no скрывает имя администратора, yes показывает.',
     '/unwarn': '/unwarn Telegram_ID/Токен — Снимает предупреждения.',
     '/users': '/users — Показывает таблицу пользователей из Google Sheets.',
+    '/plist': '/plist — Показывает подозрительные аккаунты с совпадающими IP-хешами.'
     '/user': '/user Telegram_ID/Токен_пользователя — Показывает данные одного пользователя.',
     '/t_notify': '/t_notify [Telegram_ID/Токен] Сообщение Время_в_секундах no/yes — Баннер всем активным пользователям или выбранному пользователю. yes — «Главный администратор», no — «Администрация».',
     '/app': '/app [1] [2] [3] [4] [5] [6] — 1: создание рекламы (1 выкл., 2 вкл.); 2: редактирование рекламы (1 выкл., 2 вкл.); 3: платежи (1 выкл., 2 вкл.); 4: рефералы (1 выкл., 2 вкл.); 5: приложение (1 закрыть, 2 открыть); 6: обращения к GAS (1 выкл., 2 вкл.). Пример: /app 2 2 2 2 2 2 — включить всё.',
@@ -5582,7 +5583,7 @@ document.addEventListener('click', (e) => {
   }
   function renderAvailableCommandsDialog() {
     const groups = [
-      { title: buyAdUiText('Проверка и работа с пользователями','Review and users'), commands:['/c','/relist','/users','/user','/stats','/alist','/warn','/unwarn'] },
+      { title: buyAdUiText('Проверка и работа с пользователями','Review and users'), commands:['/c','/relist','/users','/user','/plist','/stats','/alist','/warn','/unwarn'] },
       { title: buyAdUiText('Блокировки и ограничения','Bans and restrictions'), commands:['/tban','/untban','/sban','/unsban','/tg_ban','/untg_ban','/cblock','/uncblock'] },
       { title: buyAdUiText('Управление приложением','App management'), commands:['/app','/t_notify','/cban','/rban','/payments','/referals','/close_app','/gases'] },
       { title: buyAdUiText('Администраторы','Administrators'), commands:['/add_admin','/change_admin','/delete_admin'] },
@@ -5626,6 +5627,9 @@ document.addEventListener('click', (e) => {
             renderAdminCommandHints();
           }
           closeModal();
+          hideAllScreens();
+          show($('screen-main'));
+          refreshBackButton();
         });
         section.appendChild(item);
       });
@@ -5652,6 +5656,7 @@ document.addEventListener('click', (e) => {
       '/close_app': permission('globalCreateToggle'), '/gases': permission('globalCreateToggle'),
       '/warn': level >= 2, '/unwarn': level >= 2,
       '/users': level >= 2, '/user': level >= 2,
+      '/plist': level === 5 && permission('viewOwnIp'),
       '/app': level >= 4,
       '/t_notify': level >= 5,
       '/stats': permission('viewUserStatistics'), '/alist': permission('viewUserStatistics'),
@@ -6044,6 +6049,65 @@ document.addEventListener('click', (e) => {
     openModal(title, root);
   }
 
+  function renderSuspiciousUsersTable(rows) {
+    const root = document.createElement('div');
+    root.className = 'stack-sm';
+    const note = document.createElement('p');
+    note.className = 'hint';
+    note.textContent = buyAdUiText(
+      'Показаны аккаунты, у которых совпадает IP-хеш. Исходные IP-адреса не сохраняются; совпадение адреса само по себе не доказывает нарушение.',
+      'Accounts sharing an IP hash are shown. Original IP addresses are not stored; a shared address alone does not prove abuse.'
+    );
+    root.appendChild(note);
+    const wrap = document.createElement('div');
+    wrap.className = 'users-table-selectable';
+    wrap.style.overflowX = 'auto';
+    wrap.style.maxWidth = '100%';
+    const table = document.createElement('table');
+    table.style.width = '100%';
+    table.style.minWidth = '640px';
+    table.style.borderCollapse = 'collapse';
+    const headers = ['Telegram ID', 'Токен', 'IP-адрес', 'Подозрительность'];
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    headers.forEach(label => {
+      const th = document.createElement('th');
+      th.textContent = label;
+      th.style.textAlign = 'left';
+      th.style.padding = '10px 8px';
+      th.style.borderBottom = '1px solid var(--border-color, #394155)';
+      headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+    const tbody = document.createElement('tbody');
+    rows.forEach(row => {
+      const tr = document.createElement('tr');
+      [row.telegramId, row.token, row.ipHash ? 'Хеш: ' + row.ipHash : '—', row.suspicion].forEach(value => {
+        const td = document.createElement('td');
+        td.textContent = String(value == null ? '' : value);
+        td.style.padding = '9px 8px';
+        td.style.borderBottom = '1px solid var(--border-color, #30394d)';
+        td.style.verticalAlign = 'top';
+        td.style.overflowWrap = 'anywhere';
+        td.style.userSelect = 'text';
+        td.style.webkitUserSelect = 'text';
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    if (!rows.length) {
+      const empty = document.createElement('p');
+      empty.textContent = buyAdUiText('Подозрительных совпадений не найдено.', 'No suspicious matches found.');
+      root.appendChild(empty);
+    } else {
+      root.appendChild(wrap);
+    }
+    openModal('Подозрительные пользователи', root);
+  }
+
   async function commandRunWithLoader(fn) {
     showPreloader();
     try { await fn(); }
@@ -6328,6 +6392,33 @@ document.addEventListener('click', (e) => {
         }
         recordAdminAction('globalCreateToggle');
         commandMessage('Настройка обновлена', command + ': ' + (enabled ? 'включено / открыто' : 'отключено / закрыто') + '.');
+        return;
+      }
+      if (command === '/plist') {
+        if (args.length !== 0) return commandError(command);
+        if (Number(getCurrentAdmin()?.admin_level || 0) !== 5) throw new Error('Команда /plist доступна только главному администратору 5-го уровня.');
+        if (!adminGuard('viewOwnIp')) { window.__buyAdCommandFailed = true; return; }
+        if (typeof window.BuyAdIpHistory?.listSuspicious !== 'function') throw new Error('Модуль истории IP не загружен.');
+        let suspicious = [], users = [];
+        await commandRunWithLoader(async () => {
+          const data = await window.BuyAdIpHistory.listSuspicious();
+          suspicious = Array.isArray(data.results) ? data.results : [];
+          const userData = await kickGasRequest('getUsers', { query:'', adminToken:String(localStorage.getItem(LS.token) || '') });
+          users = Array.isArray(userData.rows) ? userData.rows : [];
+        });
+        const tokensById = new Map();
+        users.forEach(row => {
+          const id = String(row?.[0] || '').trim(), token = String(row?.[1] || '').trim();
+          if (!id || !token) return;
+          if (!tokensById.has(id)) tokensById.set(id, []);
+          if (!tokensById.get(id).includes(token)) tokensById.get(id).push(token);
+        });
+        renderSuspiciousUsersTable(suspicious.map(item => ({
+          telegramId: String(item.telegramId || ''),
+          token: (tokensById.get(String(item.telegramId || '')) || []).join(', ') || '—',
+          ipHash: String(item.ipHash || ''),
+          suspicion: String(item.suspicion || '')
+        })));
         return;
       }
       if (command === '/search_ip') {
