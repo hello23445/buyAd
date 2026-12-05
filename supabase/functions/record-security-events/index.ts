@@ -49,6 +49,15 @@ Deno.serve(async (req) => {
     const incoming = Array.isArray(body.events) ? body.events.slice(0, 20) : [];
     if (!incoming.length) return Response.json({ ok: true, stored: 0 }, { headers: corsHeaders });
     const now = Date.now();
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { count: recentCount, error: countError } = await supabase.from("security_event_log")
+      .select("id", { count: "exact", head: true })
+      .eq("telegram_id", telegramId)
+      .gte("occurred_at", new Date(now - 3600000).toISOString());
+    if (countError) throw countError;
+    if ((recentCount || 0) >= 500) {
+      return Response.json({ error: "Telemetry rate limit reached" }, { status: 429, headers: corsHeaders });
+    }
     const rows = incoming.flatMap((event: Record<string, unknown>) => {
       const type = String(event?.type || "");
       if (!ALLOWED.has(type)) return [];
@@ -67,7 +76,6 @@ Deno.serve(async (req) => {
       }];
     });
     if (rows.length) {
-      const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
       const { error } = await supabase.from("security_event_log").insert(rows);
       if (error) throw error;
     }
