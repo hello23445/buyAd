@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
       accounts.set(record.telegram_id, (accounts.get(record.telegram_id) || 0) + 1);
     }
 
-    const results: Array<{ telegramId: string; ipHash: string; sharedAccounts: number; suspicion: string }> = [];
+    const results: Array<{ telegramId: string; ipHash: string; sharedAccounts: number; suspicion: string; reasons: string[] }> = [];
     for (const [fingerprint, accounts] of groups) {
       const count = accounts.size;
       if (count < 2) continue;
@@ -65,7 +65,11 @@ Deno.serve(async (req) => {
           telegramId: id,
           ipHash: fingerprint.slice(0, 16),
           sharedAccounts: count,
-          suspicion: level + ": общий IP у " + count + " аккаунтов"
+          suspicion: level + ": общий IP у " + count + " аккаунтов",
+          reasons: [
+            "Один и тот же IP-хеш зафиксирован у " + count + " разных Telegram-аккаунтов.",
+            "Совпадение IP может объясняться общей сетью, мобильным оператором или VPN и само по себе не подтверждает нарушение."
+          ]
         });
       }
     }
