@@ -86,6 +86,7 @@
           localStorage.setItem(CONSENT_KEY, accepted ? NOTICE_VERSION : "declined:" + NOTICE_VERSION);
         }
         overlay.remove();
+        if (accepted) window.dispatchEvent(new Event("buyad:consent-updated"));
         resolve(accepted && consentAccessAllowed());
       };
       overlay.__cancelConsent = () => {
