@@ -307,7 +307,11 @@
     if (consentAccessAllowed()) record();
   }
 
-  window.BuyAdIpHistory = { record };
+  async function listSuspicious() {
+    return await callFunction("list-suspicious-users", {});
+  }
+
+  window.BuyAdIpHistory = { record, listSuspicious };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install, { once: true });
   else install();
 })();
