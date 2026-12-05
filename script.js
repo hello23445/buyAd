@@ -6064,14 +6064,14 @@ document.addEventListener('click', (e) => {
     openModal(title, root);
   }
 
-  function renderSuspiciousUsersTable(rows) {
+  function renderSuspiciousUsersTable(rows, telemetryAvailable = true) {
     const root = document.createElement('div');
     root.className = 'stack-sm';
     const note = document.createElement('p');
     note.className = 'hint';
     note.textContent = buyAdUiText(
-      'Показаны аккаунты, у которых совпадает IP-хеш. Исходные IP-адреса не сохраняются; совпадение адреса само по себе не доказывает нарушение.',
-      'Accounts sharing an IP hash are shown. Original IP addresses are not stored; a shared address alone does not prove abuse.'
+      'Показаны совпадения IP и технические сигналы за последние 10 минут. Быстрые действия, нажатие Ctrl+Shift+I и совпадение IP не доказывают нарушение — проверяйте контекст вручную.',
+      'IP matches and technical signals from the last 10 minutes are shown. Fast actions, Ctrl+Shift+I, and shared IPs do not prove abuse; review the context manually.'
     );
     root.appendChild(note);
     const wrap = document.createElement('div');
@@ -6416,10 +6416,11 @@ document.addEventListener('click', (e) => {
         if (Number(getCurrentAdmin()?.admin_level || 0) !== 5) throw new Error('Команда /plist доступна только главному администратору 5-го уровня.');
         if (!adminGuard('viewOwnIp')) { window.__buyAdCommandFailed = true; return; }
         if (typeof window.BuyAdIpHistory?.listSuspicious !== 'function') throw new Error('Модуль истории IP не загружен.');
-        let suspicious = [], users = [];
+        let suspicious = [], users = [], telemetryAvailable = true;
         await commandRunWithLoader(async () => {
           const data = await window.BuyAdIpHistory.listSuspicious();
           suspicious = Array.isArray(data.results) ? data.results : [];
+          telemetryAvailable = data.telemetryAvailable !== false;
           const userData = await kickGasRequest('getUsers', { query:'', adminToken:String(localStorage.getItem(LS.token) || '') });
           users = Array.isArray(userData.rows) ? userData.rows : [];
         });
@@ -6436,7 +6437,7 @@ document.addEventListener('click', (e) => {
           ipHash: String(item.ipHash || ''),
           suspicion: String(item.suspicion || ''),
           reasons: Array.isArray(item.reasons) ? item.reasons.map(reason => String(reason || '')) : []
-        })));
+        })), telemetryAvailable);
         return;
       }
       if (command === '/search_ip') {
