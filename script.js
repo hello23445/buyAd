@@ -6070,7 +6070,7 @@ document.addEventListener('click', (e) => {
     table.style.width = '100%';
     table.style.minWidth = '640px';
     table.style.borderCollapse = 'collapse';
-    const headers = ['Telegram ID', 'Токен', 'IP-адрес', 'Подозрительность'];
+    const headers = ['Telegram ID', 'Токен', 'IP-адрес', 'Подозрительность', 'Что подозрительно'];
     const thead = document.createElement('thead');
     const headRow = document.createElement('tr');
     headers.forEach(label => {
@@ -6086,12 +6086,14 @@ document.addEventListener('click', (e) => {
     const tbody = document.createElement('tbody');
     rows.forEach(row => {
       const tr = document.createElement('tr');
-      [row.telegramId, row.token, row.ipHash ? 'Хеш: ' + row.ipHash : '—', row.suspicion].forEach(value => {
+      [row.telegramId, row.token, row.ipHash ? 'Хеш: ' + row.ipHash : '—', row.suspicion, Array.isArray(row.reasons) && row.reasons.length ? row.reasons.join('\n• ') : '—'].forEach((value, index) => {
         const td = document.createElement('td');
         td.textContent = String(value == null ? '' : value);
         td.style.padding = '9px 8px';
         td.style.borderBottom = '1px solid var(--border-color, #30394d)';
         td.style.verticalAlign = 'top';
+        td.style.whiteSpace = index === 4 ? 'pre-line' : 'normal';
+        td.style.minWidth = index === 4 ? '240px' : '';
         td.style.overflowWrap = 'anywhere';
         td.style.userSelect = 'text';
         td.style.webkitUserSelect = 'text';
