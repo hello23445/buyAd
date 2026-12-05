@@ -118,6 +118,8 @@ Deno.serve(async (req) => {
         if (transitions >= 20) reasons.push("За 10 минут зарегистрировано " + transitions + " переходов между экранами.");
         const menus = count("menu_open");
         if (menus >= 35) reasons.push("За 10 минут зарегистрировано " + menus + " открытий пунктов меню.");
+        const modals = count("modal_open");
+        if (modals >= 25) reasons.push("За 10 минут зарегистрировано " + modals + " открытий окон и диалогов.");
         if (recent.some(event => event.type === "devtools_shortcut")) reasons.push("Приложение получило Ctrl+Shift+I при фокусе страницы. Это не подтверждает, что инструменты разработчика действительно открылись.");
         const ads = count("ad_created");
         if (ads >= 5) reasons.push("За 10 минут приложение зарегистрировало " + ads + " успешных созданий рекламы; проверьте историю рекламы и серверные ограничения.");
