@@ -160,7 +160,7 @@ Deno.serve(async (req) => {
         reasonCounts.set(normalized, (reasonCounts.get(normalized) || 0) + 1);
       }
       item.reasons = [...reasonCounts.entries()].map(([reason, count]) =>
-        count > 1 ? reason + "\\nРецидив x" + count : reason
+        count > 1 ? reason + "\nРецидив x" + count : reason
       );
       results.push(item);
     }
