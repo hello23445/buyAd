@@ -2493,6 +2493,27 @@ $('nav-create').onclick = async () => {
   hideAllScreens();
   show($('screen-create'));
   $('crystals-in-create').textContent = formatNumber(currentCrystals);
+
+  // Открываем форму сразу, а затем проверяем, есть ли у пользователя реклама на проверке.
+  if (!isGasDisabled()) {
+    try {
+      const userID = getUserID();
+      const response = await fetch(`${GAS_SYS_URL}?action=hasPending&userID=${encodeURIComponent(userID)}`);
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const data = await response.json();
+
+      if (data?.hasPending === true) {
+        openModal(
+          lang === 'ru' ? 'Реклама уже находится на проверке' : 'An ad is already under review',
+          lang === 'ru'
+            ? 'У вас уже есть реклама, которая ожидает проверки. Дождитесь решения модерации, прежде чем создавать новую.'
+            : 'You already have an ad awaiting review. Please wait for the moderation decision before creating another ad.'
+        );
+      }
+    } catch (error) {
+      console.warn('Не удалось проверить рекламу на проверке:', error);
+    }
+  }
 };
 
 let myAdsLoadedOnce = false;
