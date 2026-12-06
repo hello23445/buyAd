@@ -3992,6 +3992,155 @@ async function loadMyAds(skipPreloader = false, ipHistoryTrigger = '') {
       show($('myads-empty'));
     } else {
       hide($('myads-empty'));
+      let adDeleteSelectionMode = false;
+      const selectedAdNames = new Set();
+      let deleteSelectionToolbar = null;
+
+      const updateDeleteSelectionToolbar = () => {
+        if (!deleteSelectionToolbar) return;
+        const count = selectedAdNames.size;
+        const deleteButton = deleteSelectionToolbar.querySelector('.delete-selected-ads-btn');
+        if (deleteButton) {
+          deleteButton.disabled = count === 0;
+          deleteButton.textContent = lang === 'ru'
+            ? `Удалить выбранные (${count})`
+            : `Delete selected (${count})`;
+        }
+      };
+
+      const leaveAdDeleteSelectionMode = () => {
+        adDeleteSelectionMode = false;
+        selectedAdNames.clear();
+        if (deleteSelectionToolbar) deleteSelectionToolbar.remove();
+        deleteSelectionToolbar = null;
+        list.querySelectorAll('.ad-delete-checkbox').forEach(input => {
+          input.checked = false;
+          input.closest('.ad-delete-select-label')?.remove();
+        });
+        list.querySelectorAll('.ad-card .delete-btn').forEach(button => {
+          button.hidden = false;
+        });
+        const deleteAllCard = list.querySelector('.delete-all-card');
+        if (deleteAllCard) deleteAllCard.hidden = false;
+      };
+
+      const enterAdDeleteSelectionMode = initialName => {
+        if (!adDeleteSelectionMode) {
+          adDeleteSelectionMode = true;
+          deleteSelectionToolbar = document.createElement('div');
+          deleteSelectionToolbar.className = 'card ad-delete-selection-toolbar';
+          deleteSelectionToolbar.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:8px;z-index:5;';
+          const hint = document.createElement('span');
+          hint.className = 'hint';
+          hint.style.cssText = 'flex:1 1 100%;margin:0;';
+          hint.textContent = lang === 'ru'
+            ? 'Отметьте рекламы для удаления. Рекламы на проверке выбрать нельзя.'
+            : 'Select ads to delete. Ads under review cannot be selected.';
+          const cancelButton = document.createElement('button');
+          cancelButton.type = 'button';
+          cancelButton.className = 'btn btn--ghost';
+          cancelButton.textContent = lang === 'ru' ? 'Отмена' : 'Cancel';
+          cancelButton.onclick = leaveAdDeleteSelectionMode;
+          const deleteButton = document.createElement('button');
+          deleteButton.type = 'button';
+          deleteButton.className = 'btn btn--danger delete-selected-ads-btn';
+          deleteButton.disabled = true;
+          deleteButton.onclick = deleteSelectedAds;
+          deleteSelectionToolbar.append(hint, cancelButton, deleteButton);
+          list.prepend(deleteSelectionToolbar);
+
+          list.querySelectorAll('.ad-card .delete-btn').forEach(button => {
+            button.hidden = true;
+          });
+          const deleteAllCard = list.querySelector('.delete-all-card');
+          if (deleteAllCard) deleteAllCard.hidden = true;
+
+          list.querySelectorAll('.ad-card').forEach(card => {
+            const nameLine = card.querySelector('.ad-name-line');
+            if (!nameLine) return;
+            const adName = card.dataset.adName;
+            const item = allAds.find(entry => entry.name === adName);
+            const isPending = (item?.status || 'approved') === 'pending';
+            const label = document.createElement('label');
+            label.className = 'ad-delete-select-label';
+            label.style.cssText = 'display:inline-flex;align-items:center;gap:7px;margin-right:8px;vertical-align:middle;cursor:' + (isPending ? 'not-allowed' : 'pointer') + ';opacity:' + (isPending ? '.5' : '1'); 
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'ad-delete-checkbox';
+            checkbox.value = adName;
+            checkbox.disabled = isPending;
+            checkbox.style.cssText = 'width:20px;height:20px;margin:0;vertical-align:middle;';
+            checkbox.addEventListener('change', () => {
+              if (checkbox.checked) selectedAdNames.add(adName);
+              else selectedAdNames.delete(adName);
+              updateDeleteSelectionToolbar();
+            });
+            label.appendChild(checkbox);
+            nameLine.prepend(label);
+          });
+        }
+        const targetCard = list.querySelector(`.ad-card[data-ad-name="${CSS.escape(initialName)}"]`);
+        const targetCheckbox = targetCard?.querySelector('.ad-delete-checkbox');
+        if (targetCheckbox && !targetCheckbox.disabled) {
+          targetCheckbox.checked = true;
+          selectedAdNames.add(initialName);
+        }
+        updateDeleteSelectionToolbar();
+      };
+
+      const deleteSelectedAds = async () => {
+        const namesToDelete = allAds
+          .filter(item => selectedAdNames.has(item.name) && (item.status || 'approved') !== 'pending')
+          .map(item => item.name);
+        if (!namesToDelete.length) return;
+
+        const rejectedNames = namesToDelete.filter(name =>
+          allAds.some(item => item.name === name && item.status === 'rejected')
+        );
+        const regularNames = namesToDelete.filter(name => !rejectedNames.includes(name));
+
+        showPreloader();
+        try {
+          const sendDeleteBatch = async (names, rejected) => {
+            if (!names.length) return;
+            const deleteUrl = rejected ? DELETE_REJECTED_ADS_GAS_URL : DELETE_ALL_MY_ADS_GAS_URL;
+            await fetch(deleteUrl, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ elements: names, rejected })
+            });
+          };
+
+          await sendDeleteBatch(regularNames, false);
+          await sendDeleteBatch(rejectedNames, true);
+          await new Promise(resolve => setTimeout(resolve, 1200));
+          const refreshedAds = await loadMyAds(true);
+          if (!Array.isArray(refreshedAds)) {
+            throw new Error(lang === 'ru'
+              ? 'Запрос отправлен, но не удалось проверить результат. Обновите список реклам.'
+              : 'The request was sent, but the result could not be verified. Refresh your ads list.');
+          }
+          const remainingNames = new Set(refreshedAds.map(item => item.name));
+          const notDeleted = namesToDelete.filter(name => remainingNames.has(name));
+          if (notDeleted.length) {
+            throw new Error(lang === 'ru'
+              ? 'Не удалось подтвердить удаление: ' + notDeleted.join(', ')
+              : 'Could not verify deletion: ' + notDeleted.join(', '));
+          }
+          window.__buyAdAdsCountNeedsRefresh = true;
+          await updateAdsCount();
+        } catch (error) {
+          console.error('Failed to delete selected ads:', error);
+          openModal(
+            i18n[lang].attentionTitle || (lang === 'ru' ? 'Внимание' : 'Attention'),
+            (lang === 'ru' ? 'Не удалось удалить выбранные рекламы: ' : 'Could not delete selected ads: ') + (error.message || String(error))
+          );
+        } finally {
+          hidePreloader();
+        }
+      };
+
       allAds.forEach(ad => {
         const status = ad.status || 'approved';
         const statusClass = status === 'pending' ? 'pill--pending' : (status === 'rejected' ? 'pill--danger' : 'pill--success');
@@ -4023,8 +4172,9 @@ async function loadMyAds(skipPreloader = false, ipHistoryTrigger = '') {
 
         const card = document.createElement('div');
         card.className = 'card ad-card';
+        card.dataset.adName = ad.name;
         card.innerHTML = `
-          <p><strong>${i18n[lang].adName}:</strong> <span>${ad.name}</span>
+          <p class="ad-name-line"><strong>${i18n[lang].adName}:</strong> <span>${ad.name}</span>
             <button class="btn btn--ghost copy-name-btn" type="button" style="padding: 4px 8px; font-size: 12px; margin-left: 8px;">
               <i class="fa-solid fa-copy"></i>
             </button>
@@ -4082,126 +4232,7 @@ ${hasStoredRejection ? `<p><strong>${i18n[lang].rejectedReasonLabel || 'Прич
           card.querySelector('.freeze-btn').onclick = () => toggleAdFreeze(ad, card.querySelector('.freeze-btn'));
         }
         card.querySelector('.delete-btn').onclick = () => {
-          // The clicked ad is preselected. The user can add other non-pending ads.
-          const selectableAds = allAds.filter(item => (item.status || 'approved') !== 'pending');
-          const selectedNames = new Set([ad.name]);
-          const form = document.createElement('div');
-          form.className = 'admin-create-form';
-          const intro = document.createElement('p');
-          intro.className = 'hint';
-          intro.textContent = lang === 'ru'
-            ? 'Выберите все рекламы, которые нужно удалить. Рекламы на проверке выбрать нельзя.'
-            : 'Select all ads to delete. Ads under review cannot be selected.';
-          form.appendChild(intro);
-
-          const listBox = document.createElement('div');
-          listBox.style.cssText = 'display:flex;flex-direction:column;gap:10px;max-height:45vh;overflow-y:auto;padding:4px 2px;';
-          allAds.forEach(item => {
-            const itemStatus = item.status || 'approved';
-            const isPending = itemStatus === 'pending';
-            const label = document.createElement('label');
-            label.style.cssText = 'display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--border-color, rgba(150,160,200,.25));border-radius:12px;cursor:' + (isPending ? 'not-allowed' : 'pointer') + ';opacity:' + (isPending ? '.55' : '1');
-            const checkbox = document.createElement('input');
-            checkbox.type = 'checkbox';
-            checkbox.value = item.name;
-            checkbox.checked = !isPending && selectedNames.has(item.name);
-            checkbox.disabled = isPending;
-            checkbox.style.cssText = 'width:20px;height:20px;flex:0 0 20px;margin-top:2px;';
-            checkbox.addEventListener('change', () => {
-              if (checkbox.checked) selectedNames.add(item.name);
-              else selectedNames.delete(item.name);
-              updateDeleteAction();
-            });
-            const details = document.createElement('span');
-            details.style.cssText = 'min-width:0;display:flex;flex-direction:column;gap:4px;';
-            const name = document.createElement('strong');
-            name.textContent = item.name || (lang === 'ru' ? 'Без названия' : 'Untitled ad');
-            const status = document.createElement('small');
-            status.style.cssText = 'opacity:.75;';
-            status.textContent = isPending
-              ? (lang === 'ru' ? 'На проверке — недоступно для выбора' : 'Under review — unavailable')
-              : (i18n[lang][itemStatus + 'Status'] || itemStatus);
-            details.append(name, status);
-            label.append(checkbox, details);
-            listBox.appendChild(label);
-          });
-          form.appendChild(listBox);
-
-          const updateDeleteAction = () => {
-            const actionButton = $('modal-actions')?.querySelector('button.btn--danger');
-            const count = selectedNames.size;
-            if (actionButton) {
-              actionButton.disabled = count === 0;
-              actionButton.textContent = lang === 'ru'
-                ? 'Удалить выбранные (' + count + ')'
-                : 'Delete selected (' + count + ')';
-            }
-          };
-
-          openModal(
-            lang === 'ru' ? 'Выбор реклам для удаления' : 'Select ads to delete',
-            form,
-            [
-              { text: i18n[lang].cancel, class: 'btn btn--ghost', onClick: () => {} },
-              {
-                text: lang === 'ru' ? 'Удалить выбранные (1)' : 'Delete selected (1)',
-                class: 'btn btn--danger',
-                onClick: async () => {
-                  const namesToDelete = allAds
-                    .filter(item => selectedNames.has(item.name) && (item.status || 'approved') !== 'pending')
-                    .map(item => item.name);
-                  if (!namesToDelete.length) return;
-
-                  const rejectedNames = namesToDelete.filter(name =>
-                    allAds.some(item => item.name === name && item.status === 'rejected')
-                  );
-                  const regularNames = namesToDelete.filter(name => !rejectedNames.includes(name));
-
-                  showPreloader();
-                  try {
-                    const sendDeleteBatch = async (names, rejected) => {
-                      if (!names.length) return;
-                      const deleteUrl = rejected ? DELETE_REJECTED_ADS_GAS_URL : DELETE_ALL_MY_ADS_GAS_URL;
-                      await fetch(deleteUrl, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ elements: names, rejected })
-                      });
-                    };
-
-                    await sendDeleteBatch(regularNames, false);
-                    await sendDeleteBatch(rejectedNames, true);
-                    await new Promise(resolve => setTimeout(resolve, 1200));
-                    const refreshedAds = await loadMyAds(true);
-                    if (!Array.isArray(refreshedAds)) {
-                      throw new Error(lang === 'ru'
-                        ? 'Запрос отправлен, но не удалось проверить результат. Обновите список реклам.'
-                        : 'The request was sent, but the result could not be verified. Refresh your ads list.');
-                    }
-                    const remainingNames = new Set(refreshedAds.map(item => item.name));
-                    const notDeleted = namesToDelete.filter(name => remainingNames.has(name));
-                    if (notDeleted.length) {
-                      throw new Error(lang === 'ru'
-                        ? 'Не удалось подтвердить удаление: ' + notDeleted.join(', ')
-                        : 'Could not verify deletion: ' + notDeleted.join(', '));
-                    }
-                    window.__buyAdAdsCountNeedsRefresh = true;
-                    await updateAdsCount();
-                  } catch (error) {
-                    console.error('Failed to delete selected ads:', error);
-                    openModal(
-                      i18n[lang].attentionTitle || (lang === 'ru' ? 'Внимание' : 'Attention'),
-                      (lang === 'ru' ? 'Не удалось удалить выбранные рекламы: ' : 'Could not delete selected ads: ') + (error.message || String(error))
-                    );
-                  } finally {
-                    hidePreloader();
-                  }
-                }
-              }
-            ]
-          );
-          updateDeleteAction();
+          enterAdDeleteSelectionMode(ad.name);
         };
         list.appendChild(card);
       });
@@ -4211,7 +4242,7 @@ ${hasStoredRejection ? `<p><strong>${i18n[lang].rejectedReasonLabel || 'Прич
         const hasPending = allAds.some(ad => ad.status === 'pending');
         const hasNonRejected = allAds.some(ad => ad.status !== 'rejected');
         const deleteAllCard = document.createElement('div');
-        deleteAllCard.className = 'card';
+        deleteAllCard.className = 'card delete-all-card';
         deleteAllCard.innerHTML = `
           <button id="delete-all-btn" class="btn btn--danger btn--full" type="button" ${hasPending || !hasNonRejected ? 'disabled' : ''}>
             ${i18n[lang].deleteAll || 'Удалить все рекламы'}
