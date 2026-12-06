@@ -210,8 +210,9 @@ function hidePreloader() {
   document.body.classList.remove('preloader-scroll-locked'); window.scrollTo(0, Number(window.__buyAdPreloaderScrollY || 0)); 
   refreshBackButton();
   // Включаем кнопку кристаллов после загрузки
-  $('nav-crystals').disabled = false;
-  $('nav-crystals').style.pointerEvents = '';
+  const crystalsBlocked = $('nav-crystals')?.dataset.blockedAccessDisabled === 'true';
+  $('nav-crystals').disabled = !!crystalsBlocked;
+  $('nav-crystals').style.pointerEvents = crystalsBlocked ? 'none' : '';
 }
 let modalOnCloseCallback = null;
 function rand(len) {
@@ -2585,7 +2586,13 @@ function openBotRules() {
   closeButton.addEventListener('click', closeModal);
   actions.appendChild(closeButton);
   isRulesModalOpen = true;
-  modalOnCloseCallback = () => { isRulesModalOpen = false; refreshBackButton(); };
+  const rulesCloseIcon = $('modal-close');
+  if (rulesCloseIcon) rulesCloseIcon.hidden = true;
+  modalOnCloseCallback = () => {
+    if (rulesCloseIcon) rulesCloseIcon.hidden = false;
+    isRulesModalOpen = false;
+    refreshBackButton();
+  };
   overlay.hidden = false;
   overlay.style.display = 'flex';
   overlay.style.zIndex = '10000';
