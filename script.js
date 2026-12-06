@@ -2250,7 +2250,8 @@ async function showMainMenu(updateWhat = 'both', accessPrechecked = false) {
     $('nav-crystals').disabled = false;
     fetchCrystals().then(crystals => {
       currentCrystals = crystals;
-      $('crystals-count').textContent = formatNumber(currentCrystals);
+      setAdSubmitProgress(true, 99, 'Почти готово…');
+    $('crystals-count').textContent = formatNumber(currentCrystals);
       $('crystals-now').textContent = formatNumber(currentCrystals);
     }).catch(error => console.warn('Failed to refresh crystals:', error));
   }
@@ -3116,11 +3117,16 @@ $('footer-remove').onclick = async () => {
   updatePreview();
 };
 
-function setAdSubmitProgress(active) {
+function setAdSubmitProgress(active, percent = 0, stage = '') {
   const button = $('btn-create-ad');
-  const progress = $('create-ad-progress');
-  const progressText = $('create-ad-progress-text');
-  if (progress) progress.hidden = !active;
+  const loader = $('ad-submit-loader');
+  const bar = $('ad-submit-loader-bar');
+  const percentLabel = $('ad-submit-loader-percent');
+  const stageLabel = $('ad-submit-loader-stage');
+  const title = $('ad-submit-loader-title');
+  const track = loader?.querySelector('[role="progressbar"]');
+  const value = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+  if (loader) loader.hidden = !active;
   if (button) {
     button.disabled = !!active;
     button.setAttribute('aria-busy', active ? 'true' : 'false');
@@ -3136,12 +3142,49 @@ function setAdSubmitProgress(active) {
       label.textContent = i18n[lang]?.[key] || (editMode ? 'Сохранить изменения' : 'Создать рекламу');
     }
   }
-  if (progressText) {
+  if (active) {
     const lang = localStorage.getItem(LS.lang) || 'ru';
-    progressText.textContent = active
-      ? (lang === 'ru' ? 'Загрузка и сохранение рекламы…' : 'Uploading and saving ad…')
-      : '';
+    if (title) title.textContent = lang === 'ru'
+      ? (editMode ? 'Сохранение изменений…' : 'Создание рекламы…')
+      : (editMode ? 'Saving changes…' : 'Creating ad…');
+    if (bar) bar.style.width = value + '%';
+    if (percentLabel) percentLabel.textContent = value + '%';
+    if (track) track.setAttribute('aria-valuenow', String(value));
+    if (stageLabel) stageLabel.textContent = stage || (lang === 'ru' ? 'Обработка…' : 'Processing…');
+    document.body.style.overflow = 'hidden';
+  } else {
+    document.body.style.overflow = '';
   }
+}
+
+function sendAdSaveRequest(url, params, body) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url + '?' + params.toString(), true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.upload.onprogress = event => {
+      if (!event.lengthComputable || !event.total) return;
+      const percent = 25 + Math.round((event.loaded / event.total) * 60);
+      setAdSubmitProgress(true, Math.min(85, percent), 'Отправка данных на сервер…');
+    };
+    xhr.upload.onload = () => setAdSubmitProgress(true, 90, 'Данные отправлены. Ожидание ответа сервера…');
+    xhr.onload = () => {
+      try {
+        const result = JSON.parse(xhr.responseText || '{}');
+        if (xhr.status < 200 || xhr.status >= 300) {
+          reject(new Error(result.error || 'HTTP ' + xhr.status));
+          return;
+        }
+        resolve(result);
+      } catch (error) {
+        reject(new Error('Не удалось обработать ответ сервера: ' + error.message));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Ошибка сети при отправке рекламы.'));
+    xhr.ontimeout = () => reject(new Error('Истекло время ожидания ответа сервера.'));
+    xhr.timeout = 180000;
+    xhr.send(body || '');
+  });
 }
 
 $('btn-create-ad').onclick = async () => {
@@ -3200,8 +3243,17 @@ $('btn-create-ad').onclick = async () => {
     if (videoFile) {
       base64 = await new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = () => resolve(reader.result.split(',')[1]);
-        reader.onerror = reject;
+        reader.onprogress = event => {
+          if (event.lengthComputable && event.total) {
+            const percent = 2 + Math.round((event.loaded / event.total) * 18);
+            setAdSubmitProgress(true, percent, 'Чтение видеофайла…');
+          }
+        };
+        reader.onload = () => {
+          setAdSubmitProgress(true, 22, 'Подготовка данных к отправке…');
+          resolve(reader.result.split(',')[1]);
+        };
+        reader.onerror = () => reject(reader.error || new Error('Не удалось прочитать видеофайл.'));
         reader.readAsDataURL(videoFile);
       });
     }
@@ -3244,15 +3296,9 @@ $('btn-create-ad').onclick = async () => {
       return;
     }
 
-    const response = await fetch(`${url}?${params.toString()}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded'   // ← это решает проблему CORS preflight
-      },
-      body: base64 || ''   // если видео нет — отправляем пустую строку
-    });
-
-    const result = await response.json();
+    setAdSubmitProgress(true, 25, 'Отправка данных на сервер…');
+    const result = await sendAdSaveRequest(url, params, base64 || '');
+    setAdSubmitProgress(true, 94, 'Сервер обрабатывает рекламу…');
     if (!result.success) {
       window.BuyAdSecurityTelemetry?.record('server_rejection', { action });
       throw new Error(result.error || 'Failed to save');
@@ -3273,6 +3319,7 @@ $('btn-create-ad').onclick = async () => {
       }
     }
 
+    setAdSubmitProgress(true, 96, 'Завершение сохранения…');
     if (editMode && editStatus !== 'rejected') {
       if (costDifference > 0) {
         if (!await updateCrystalsInGAS(costDifference, false)) {
