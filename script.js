@@ -2603,24 +2603,27 @@ $('nav-crystals').onclick = () => {
 };
 
 async function returnToMainMenuWithPreloader(updateWhat = 'none') {
-  // Do not wait for network-based access checks or counters before displaying the main menu.
-  await showMainMenu(updateWhat, true);
+  // Recheck access BEFORE rendering the main menu. Previously the menu was shown
+  // immediately and the asynchronous ban check ran afterwards, briefly exposing
+  // restricted controls and replacing the blocked screen.
   const token = localStorage.getItem(LS.token);
   const isAdmin = ADMIN_TOKENS.includes(token);
-  Promise.resolve().then(async () => {
-    try {
-      if (blockInApp.includes(token)) {
-        hideAllScreens();
-        show($('screen-blocked'));
-        return;
-      }
-      if (!checkAppOpen(isAdmin)) return;
-      if (await window.BuyAdCheckKickStatus?.()) return;
-      await applyRuntimeBlockings();
-    } catch (error) {
-      console.warn('Failed to refresh access status after returning to main menu:', error);
-    }
-  });
+
+  try {
+    if (!await checkUserStatus(isAdmin)) return;
+    if (!checkAppOpen(isAdmin)) return;
+    if (await window.BuyAdCheckKickStatus?.()) return;
+    if (await applyRuntimeBlockings()) return;
+
+    // Only users who passed every access check may see the main menu.
+    await showMainMenu(updateWhat, true);
+  } catch (error) {
+    console.warn('Failed to verify access before returning to the main menu:', error);
+    // Fail closed: do not expose the main menu when access verification fails.
+    updateMainMenuBlockedControls(true);
+    hideAllScreens();
+    show($('screen-blocked'));
+  }
 }
 
 /* BACK */
