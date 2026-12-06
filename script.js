@@ -2508,7 +2508,7 @@ function openBotRules() {
 
   // Add a small reset control beside section 4 in the rules.
   const sectionFour = Array.from(content.querySelectorAll('b')).find(el =>
-    /^4\\.\\s/.test((el.textContent || '').trim())
+    /^4\.\s/.test((el.textContent || '').trim())
   );
   if (sectionFour) {
     const resetButton = document.createElement('button');
