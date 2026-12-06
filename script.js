@@ -2440,55 +2440,42 @@ $('nav-admin').onclick = () => {
   if (Number(getCurrentAdmin()?.admin_level || 0) >= 4) refreshAdminReferralStatus();
 };
 
-$('nav-create').onclick = () => {
+$('nav-create').onclick = async () => {
   const lang = localStorage.getItem(LS.lang) || 'ru';
   if (isCreateAdsDisabledGlobally()) {
     showFeatureBlockedModal('create');
     return;
   }
-  // Show create screen immediately
+
+  // Сначала проверяем рекламу на модерации, не открывая экран создания.
+  // Это предотвращает кратковременное появление формы до показа предупреждения.
+  if (!isGasDisabled()) {
+    try {
+      const userID = getUserID();
+      const response = await fetch(`${GAS_SYS_URL}?action=hasPending&userID=${encodeURIComponent(userID)}`);
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const data = await response.json();
+
+      if (data?.hasPending === true) {
+        openModal(
+          lang === 'ru' ? 'Реклама уже находится на проверке' : 'An ad is already under review',
+          lang === 'ru'
+            ? 'У вас уже есть реклама, которая ожидает проверки. Дождитесь решения модерации, прежде чем создавать новую.'
+            : 'You already have an ad awaiting review. Please wait for the moderation decision before creating another ad.'
+        );
+        return;
+      }
+    } catch (error) {
+      // При временной ошибке сети сохраняем прежнее поведение: не блокируем создание.
+      console.warn('Не удалось проверить рекламу на проверке:', error);
+    }
+  }
+
   editMode = false;
   resetCreateForm();
   hideAllScreens();
   show($('screen-create'));
-  const createBtn = $('btn-create-ad');
-  if (createBtn) {
-    createBtn.disabled = true; // disable until pending-check completes
-    const span = createBtn.querySelector('span');
-    if (span) span.textContent = i18n[lang].loading;
-  }
   $('crystals-in-create').textContent = formatNumber(currentCrystals);
-
-  // Run pending check in background; if user has pending ad — inform and return to main
-  (async () => {
-    if (isGasDisabled()) {
-      // Fallback: предположим, нет pending
-      if (createBtn) {
-        createBtn.disabled = isCreateAdsDisabledGlobally();
-        const span = createBtn.querySelector('span');
-        if (span) span.textContent = i18n[lang].createBtn;
-      }
-      return;
-    }
-    try {
-      const userID = getUserID();
-      const res = await fetch(`${GAS_SYS_URL}?action=hasPending&userID=${userID}`);
-      const data = await res.json();
-      if (data.hasPending) {
-        openModal(i18n[lang].youHavePending, '');
-        await showMainMenu();
-        return;
-      }
-    } catch (e) {
-      // network error — allow user to proceed but re-enable button
-    } finally {
-      if (createBtn) {
-        createBtn.disabled = isCreateAdsDisabledGlobally();
-        const span = createBtn.querySelector('span');
-        if (span) span.textContent = i18n[lang].createBtn;
-      }
-    }
-  })();
 };
 
 let myAdsLoadedOnce = false;
