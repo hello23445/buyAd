@@ -3116,9 +3116,10 @@ $('footer-remove').onclick = async () => {
   updatePreview();
 };
 
+let adSubmitProgressInterval = null;
+
 function setAdSubmitProgress(active, percent = 0, stage = '') {
-  // The upload overlay is only activated by the ad create/edit submit flow,
-  // never during initial application startup or generic preloaders.
+  // This overlay is reserved exclusively for ad create/edit submissions.
   const button = $('btn-create-ad');
   const loader = $('ad-submit-loader');
   const bar = $('ad-submit-loader-bar');
@@ -3126,35 +3127,72 @@ function setAdSubmitProgress(active, percent = 0, stage = '') {
   const stageLabel = $('ad-submit-loader-stage');
   const title = $('ad-submit-loader-title');
   const track = loader?.querySelector('[role="progressbar"]');
-  const value = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
-  if (loader) loader.hidden = !active;
+
+  if (!active) {
+    if (adSubmitProgressInterval) {
+      clearInterval(adSubmitProgressInterval);
+      adSubmitProgressInterval = null;
+    }
+    if (loader) loader.hidden = true;
+    if (bar) bar.style.width = '0%';
+    if (percentLabel) percentLabel.textContent = '0%';
+    if (track) track.setAttribute('aria-valuenow', '0');
+    if (button) {
+      button.disabled = false;
+      button.setAttribute('aria-busy', 'false');
+      const label = button.querySelector('span');
+      if (label) {
+        const lang = localStorage.getItem(LS.lang) || 'ru';
+        const key = editMode ? 'saveChanges' : 'createBtn';
+        label.textContent = i18n[lang]?.[key] || (editMode ? 'Сохранить изменения' : 'Создать рекламу');
+      }
+    }
+    document.body.style.overflow = '';
+    return;
+  }
+
+  if (loader) loader.hidden = false;
   if (button) {
-    button.disabled = !!active;
-    button.setAttribute('aria-busy', active ? 'true' : 'false');
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
     const label = button.querySelector('span');
-    if (label && active) {
+    if (label) {
       const lang = localStorage.getItem(LS.lang) || 'ru';
       label.textContent = lang === 'ru'
         ? (editMode ? 'Сохранение изменений…' : 'Создание рекламы…')
         : (editMode ? 'Saving changes…' : 'Creating ad…');
-    } else if (label && !active) {
-      const lang = localStorage.getItem(LS.lang) || 'ru';
-      const key = editMode ? 'saveChanges' : 'createBtn';
-      label.textContent = i18n[lang]?.[key] || (editMode ? 'Сохранить изменения' : 'Создать рекламу');
     }
   }
-  if (active) {
-    const lang = localStorage.getItem(LS.lang) || 'ru';
-    if (title) title.textContent = lang === 'ru'
-      ? (editMode ? 'Сохранение изменений…' : 'Создание рекламы…')
-      : (editMode ? 'Saving changes…' : 'Creating ad…');
-    if (bar) bar.style.width = value + '%';
-    if (percentLabel) percentLabel.textContent = value + '%';
-    if (track) track.setAttribute('aria-valuenow', String(value));
-    if (stageLabel) stageLabel.textContent = stage || (lang === 'ru' ? 'Обработка…' : 'Processing…');
-    document.body.style.overflow = 'hidden';
-  } else {
-    document.body.style.overflow = '';
+
+  const lang = localStorage.getItem(LS.lang) || 'ru';
+  if (title) title.textContent = lang === 'ru'
+    ? (editMode ? 'Сохранение изменений…' : 'Создание рекламы…')
+    : (editMode ? 'Saving changes…' : 'Creating ad…');
+
+  const requestedValue = Math.max(0, Math.min(99, Math.round(Number(percent) || 0)));
+  const currentValue = Number.parseInt(percentLabel?.textContent || '0', 10) || 0;
+  const value = Math.max(requestedValue, currentValue);
+  if (bar) bar.style.width = value + '%';
+  if (percentLabel) percentLabel.textContent = value + '%';
+  if (track) track.setAttribute('aria-valuenow', String(value));
+  if (stageLabel) stageLabel.textContent = stage || (lang === 'ru' ? 'Обработка…' : 'Processing…');
+  document.body.style.overflow = 'hidden';
+
+  // While the request is still processing, advance by exactly 1% every 10 seconds.
+  // Stop at 99%; 100% is shown only when the operation has actually completed.
+  if (!adSubmitProgressInterval) {
+    adSubmitProgressInterval = setInterval(() => {
+      if (!loader || loader.hidden) {
+        clearInterval(adSubmitProgressInterval);
+        adSubmitProgressInterval = null;
+        return;
+      }
+      const current = Number.parseInt(percentLabel?.textContent || '0', 10) || 0;
+      const next = Math.min(99, current + 1);
+      if (bar) bar.style.width = next + '%';
+      if (percentLabel) percentLabel.textContent = next + '%';
+      if (track) track.setAttribute('aria-valuenow', String(next));
+    }, 10000);
   }
 }
 
