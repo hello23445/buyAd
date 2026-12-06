@@ -983,6 +983,10 @@
       nav.addEventListener('click', async event => {
         event.preventDefault();
         event.stopPropagation();
+        if (nav.dataset.blockedAccessDisabled === 'true' || document.getElementById('screen-blocked')?.hidden === false) {
+          nav.disabled = true;
+          return;
+        }
         nav.disabled = false;
         try {
           await openReferralScreen();
