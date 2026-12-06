@@ -13,6 +13,7 @@
   let pointerDowns = 0;
   let pointerWindowStarted = Date.now();
   let flushTimer = null;
+  let flushing = false;
 
   function allowed() {
     const blocked = document.getElementById("screen-blocked");
@@ -31,11 +32,12 @@
   }
 
   async function flush() {
-    if (!queue.length || !allowed()) return;
+    if (flushing || !queue.length || !allowed()) return;
     const cfg = config();
     const webApp = tg();
     if (!cfg.enabled || !cfg.url || !cfg.anonKey || !webApp?.initData) return;
-    const batch = queue.splice(0, 20);
+    const batch = queue.slice(0, 20);
+    flushing = true;
     try {
       const response = await fetch(String(cfg.url).replace(/\/$/, "") + "/functions/v1/record-security-events", {
         method: "POST",
@@ -46,9 +48,14 @@
         },
         body: JSON.stringify({ initData: webApp.initData, consentVersion: CONSENT_VERSION, events: batch })
       });
-      if (!response.ok) console.warn("BuyAd security telemetry was not accepted:", response.status);
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const result = await response.json().catch(() => ({}));
+      if (result.ok !== true) throw new Error("Server did not confirm event storage");
+      queue.splice(0, batch.length);
     } catch (error) {
-      console.warn("BuyAd security telemetry failed:", error);
+      console.warn("BuyAd security telemetry will be retried:", error);
+    } finally {
+      flushing = false;
     }
   }
 
@@ -114,7 +121,7 @@
 
     flushTimer = setInterval(() => {
       if (!allowed()) return;
-      if (pointerMoves >= 250) record("pointer_activity", {}, pointerMoves);
+      if (pointerMoves >= 50) record("pointer_activity", {}, pointerMoves);
       pointerMoves = 0;
       if (pointerDowns >= 45) record("ui_activity_burst", {}, pointerDowns);
       pointerDowns = 0;
