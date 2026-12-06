@@ -106,34 +106,56 @@ Deno.serve(async (req) => {
         byUser.set(id, list);
       }
 
-      const tenMinutesAgo = Date.now() - 10 * 60000;
+      const analysisWindowMs = 30 * 60000;
+      const analysisSince = Date.now() - analysisWindowMs;
       for (const [id, allEvents] of byUser) {
-        const recent = allEvents.filter(event => Number.isFinite(event.at) && event.at >= tenMinutesAgo);
+        const recent = allEvents.filter(event => Number.isFinite(event.at) && event.at >= analysisSince);
         const count = (type: string) => recent.filter(event => event.type === type).reduce((sum, event) => sum + event.count, 0);
         const reasons: string[] = [];
+        const typeLabels: Record<string, string> = {
+          screen_transition: "Переходы между экранами",
+          menu_open: "Открытия меню",
+          modal_open: "Открытия окон",
+          pointer_activity: "Счётчики движения указателя",
+          ui_activity_burst: "Быстрые нажатия",
+          devtools_shortcut: "Ctrl+Shift+I",
+          ad_created: "Создание рекламы",
+          ad_updated: "Редактирование рекламы",
+          crystal_balance_jump: "Скачки баланса кристаллов",
+          server_rejection: "Отклонённые запросы"
+        };
+        const eventTotals = new Map<string, number>();
+        for (const event of recent) {
+          eventTotals.set(event.type, (eventTotals.get(event.type) || 0) + event.count);
+        }
+        const eventSummary = Array.from(eventTotals.entries())
+          .sort((a, b) => b[1] - a[1])
+          .map(([type, total]) => (typeLabels[type] || type) + ": " + total);
+        const lastActivityAt = recent.reduce((latest, event) => Math.max(latest, event.at), 0);
+        reasons.push("События за последние 30 минут: " + (eventSummary.length ? eventSummary.join("; ") : "нет"));
+        if (lastActivityAt) reasons.push("Последнее событие: " + new Date(lastActivityAt).toLocaleString("ru-RU"));
         const pointerCount = count("pointer_activity");
-        if (pointerCount >= 3000) reasons.push("За 10 минут зарегистрировано много перемещений указателя (" + pointerCount + " событий-счётчиков); координаты не записывались. Это слабый сигнал и не доказывает автоматизацию.");
+        if (pointerCount >= 500) reasons.push("За 30 минут зарегистрировано много перемещений указателя (" + pointerCount + " событий-счётчиков); координаты не записывались. Это слабый сигнал и не доказывает автоматизацию.");
         const activityCount = count("ui_activity_burst");
-        if (activityCount >= 90) reasons.push("За 10 минут зафиксировано " + activityCount + " быстрых нажатий; возможны быстрое ручное использование или автоматизация.");
+        if (activityCount >= 45) reasons.push("За 10 минут зафиксировано " + activityCount + " быстрых нажатий; возможны быстрое ручное использование или автоматизация.");
         const transitions = count("screen_transition");
-        if (transitions >= 20) reasons.push("За 10 минут зарегистрировано " + transitions + " переходов между экранами.");
+        if (transitions >= 10) reasons.push("За 10 минут зарегистрировано " + transitions + " переходов между экранами.");
         const menus = count("menu_open");
-        if (menus >= 35) reasons.push("За 10 минут зарегистрировано " + menus + " открытий пунктов меню.");
+        if (menus >= 10) reasons.push("За 10 минут зарегистрировано " + menus + " открытий пунктов меню.");
         const modals = count("modal_open");
-        if (modals >= 25) reasons.push("За 10 минут зарегистрировано " + modals + " открытий окон и диалогов.");
+        if (modals >= 10) reasons.push("За 10 минут зарегистрировано " + modals + " открытий окон и диалогов.");
         if (recent.some(event => event.type === "devtools_shortcut")) reasons.push("Приложение получило Ctrl+Shift+I при фокусе страницы. Это не подтверждает, что инструменты разработчика действительно открылись.");
         const ads = count("ad_created");
-        if (ads >= 5) reasons.push("За 10 минут приложение зарегистрировало " + ads + " успешных созданий рекламы; проверьте историю рекламы и серверные ограничения.");
+        if (ads >= 3) reasons.push("За 10 минут приложение зарегистрировало " + ads + " успешных созданий рекламы; проверьте историю рекламы и серверные ограничения.");
         const rejections = count("server_rejection");
-        if (rejections >= 3) reasons.push("За 10 минут сервер отклонил " + rejections + " запросов сохранения рекламы; это также может быть следствием обычных ошибок или ограничений.");
+        if (rejections >= 2) reasons.push("За 10 минут сервер отклонил " + rejections + " запросов сохранения рекламы; это также может быть следствием обычных ошибок или ограничений.");
         for (const event of recent.filter(item => item.type === "crystal_balance_jump")) {
           const delta = Number(event.data.delta || 0);
           if (delta >= 10000) reasons.push("После обновления баланса приложение зафиксировало скачок примерно на " + delta.toLocaleString("ru-RU") + " кристаллов; проверьте серверную историю начислений и покупок.");
         }
-        if (!reasons.length) continue;
         const existing = resultById.get(id);
         if (existing) {
-          existing.reasons.push("Технические события за последние 10 минут:");
+          existing.reasons.push("Технические события за последние 30 минут:");
           existing.reasons.push(...reasons);
           existing.suspicion += "; есть технические сигналы для проверки";
         } else {
