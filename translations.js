@@ -39,7 +39,7 @@ const RULES_TEXT = {
 
 <b>2.9.</b> Запрещено создавать рекламу с оскорблением/завуалированным оскорблением национальности/наций или религии/религий | <b>Наказание:</b> блокировка аккаунта от 10 дней до полной блокировки аккаунта навсегда.
 
-<b>2.10.</b> Запрещено создание реклам с участием политиков или несовершеннолетних детей | <b>Наказание:</b> от предупреждения до блокировки аккаунта на 10 дней или до полной блокировки аккаунта от 5 дней.
+<b>2.10.</b> Запрещено использование других ПО, сайтов и т.д. т.п. для получения преимуществ в приложении, попытки обхода наказаний и так далее | <b>Наказание:</b> полная блокировка аккаунта навсегда.
 
 <b>2.11.</b> Запрещено создавать рекламы, содержащие сцены насилия, жестокости или крови | <b>Наказание:</b> предупреждение или блокировка аккаунта на 10 дней, вплоть до блокировки аккаунта навсегда.
 
@@ -102,7 +102,7 @@ Examples: @link, t.me/link, and so on | <b>Penalty:</b> blocking ad creation and
 
 <b>2.9.</b> Creating an advertisement with an insult or veiled insult targeting a nationality/nationalities or religion/religions is prohibited | <b>Penalty:</b> account ban from 10 days up to a permanent account ban.
 
-<b>2.10.</b> Advertisements featuring politicians or minors are prohibited | <b>Penalty:</b> from a warning up to a 10-day account ban, or a full account ban lasting at least 5 days.
+<b>2.10.</b> The use of other software, websites, etc. to gain advantages in the application, attempts to bypass penalties, and similar actions are prohibited | <b>Penalty:</b> permanent account ban.
 
 <b>2.11.</b> Advertisements containing scenes of violence, cruelty, or blood are prohibited | <b>Penalty:</b> warning or a 10-day account ban, up to a permanent account ban.
 
