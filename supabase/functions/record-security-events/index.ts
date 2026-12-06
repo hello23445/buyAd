@@ -28,7 +28,7 @@ function safeData(type: string, value: unknown): Record<string, unknown> {
     return Number.isSafeInteger(before) && before >= 0 &&
       Number.isSafeInteger(after) && after >= 0 &&
       Number.isSafeInteger(delta) && delta >= 0 && delta === after - before &&
-      after <= 2000000000 ? { before, after, delta } : {};
+      after <= Number.MAX_SAFE_INTEGER ? { before, after, delta } : {};
   }
   if (type === "server_rejection") {
     const action = String(data.action || "");
