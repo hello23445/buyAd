@@ -2279,6 +2279,17 @@ async function updateCrystalsInGAS(amount, isAdd = true) {
 }
 
 async function showMainMenu(updateWhat = 'both', accessPrechecked = false) {
+  // A 3/3 warning lock has priority over every menu render, including calls
+  // made by language changes, background refreshes, and navigation callbacks.
+  if (window.BuyAdWarnings?.isAccessLocked?.()) {
+    updateMainMenuBlockedControls(true);
+    window.__buyAdConsentAccessAllowed = false;
+    window.dispatchEvent(new Event('buyad:consent-access-changed'));
+    hideAllScreens();
+    show($('screen-blocked'));
+    if (tg?.SettingsButton) tg.SettingsButton.hide();
+    return;
+  }
   window.__buyAdConsentAccessAllowed = false;
   window.dispatchEvent(new Event('buyad:consent-access-changed'));
   const lang = localStorage.getItem(LS.lang) || 'ru';
@@ -5691,6 +5702,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   const ipCheckTask = startupWait(isIpBlocked(), 2500, false);
   const adminConfigTask = startupWait(pollAdmin2Config(), 4000, undefined);
   [currentUserIpBlocked] = await Promise.all([ipCheckTask, adminConfigTask]);
+
+  // Wait for authoritative warning data before any code is allowed to render
+  // the main menu. If the warning request is unavailable, the module keeps
+  // the locally cached lock active and the global menu guard still applies.
+  try {
+    await startupWait(window.BuyAdWarnings?.ensureLoaded?.(), 4500, null);
+    window.BuyAdWarnings?.refresh?.();
+  } catch (warningLoadError) {
+    console.warn('Warning access check could not be completed:', warningLoadError);
+  }
+  if (window.BuyAdWarnings?.isAccessLocked?.()) {
+    updateMainMenuBlockedControls(true);
+    hideAllScreens();
+    show($('screen-blocked'));
+    updateOnlineStatus();
+    hidePreloader();
+    return;
+  }
 
   // Не продолжаем запуск приложения, если пользователь заблокирован по IP или Telegram ID.
   // loadAdmin2Config() уже загрузил конфигурацию и применил блокировки.
