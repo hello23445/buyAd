@@ -2173,7 +2173,7 @@ function recordCrystalBalanceJump(before, after) {
 function flushPendingCrystalBalanceJump() {
   if (!pendingCrystalBalanceJump) return;
   if (localStorage.getItem('buyadIpHistoryConsent') !== '2026-12-05-v2' ||
-      window.__buyAdConsentAccessAllowed !== true) return;
+      window.__buyAdConsentAccessAllowed !== true || document.visibilityState !== 'visible') return;
   const mainScreen = $('screen-main');
   const blockedScreen = $('screen-blocked');
   if (!mainScreen || mainScreen.hidden || (blockedScreen && !blockedScreen.hidden)) return;
