@@ -896,6 +896,18 @@
 
   </main>
 
+  <div id="ad-submit-loader" class="ad-submit-loader" hidden role="dialog" aria-modal="true" aria-live="polite" aria-label="Загрузка рекламы">
+    <div class="ad-submit-loader__content">
+      <div class="ad-submit-loader__spinner" aria-hidden="true"></div>
+      <div id="ad-submit-loader-title" class="ad-submit-loader__title">Создание рекламы…</div>
+      <div class="ad-submit-loader__track" role="progressbar" aria-label="Прогресс загрузки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="ad-submit-loader-bar" class="ad-submit-loader__bar"></div>
+      </div>
+      <div id="ad-submit-loader-percent" class="ad-submit-loader__percent">0%</div>
+      <div id="ad-submit-loader-stage" class="ad-submit-loader__stage">Подготовка данных…</div>
+    </div>
+  </div>
+
   <!-- MODAL LAYER -->
   <div id="modal-overlay" class="modal-overlay" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
