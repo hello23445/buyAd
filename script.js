@@ -1524,9 +1524,26 @@ async function getClientIp(forceRefresh = false) {
   return clientIpRequest;
 }
 async function isIpBlocked() {
-  const ip = await getClientIp();
-  if (!ip) return false;
-  return !!findPunishmentEntry('BlockedUsersIPadresses', ip);
+  const currentIp = await getClientIp();
+  if (currentIp) cachedClientIp = currentIp;
+
+  // An IP ban applies both to the current public IP and to every IP
+  // retained in localStorage.userAPIs on this device.
+  const candidateIPs = new Set(
+    getSavedUserAPIs()
+      .concat(currentIp || [])
+      .map(ip => String(ip || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+  if (!candidateIPs.size) return false;
+
+  return runtimeArray('BlockedUsersIPadresses', []).some(entry => {
+    const value = punishmentEntryValue(entry).toLowerCase();
+    const explicitIp = entry && typeof entry === 'object'
+      ? String(entry.ip || '').trim().toLowerCase()
+      : '';
+    return candidateIPs.has(value) || (!!explicitIp && candidateIPs.has(explicitIp));
+  });
 }
 function saveUserAPI() { return getSavedUserAPIs(); }
 async function recordCurrentIpHistory(trigger) {
