@@ -1685,6 +1685,33 @@ function updateOnlineStatus() {
   }
 }
 
+function setBlockedMainMenuControls(disabled) {
+  const ids = ['btn-open-settings', 'nav-create', 'nav-myads', 'nav-crystals', 'nav-referral'];
+  const tokenBlocked = isTokenFullyBlocked();
+  const telegramBlocked = isTelegramIdBlocked();
+  const ipBlocked = !!currentUserIpBlocked;
+  const warningBlocked = !!window.BuyAdWarnings?.isAccessLocked?.();
+  const shouldDisable = !!disabled || tokenBlocked || telegramBlocked || ipBlocked || warningBlocked;
+  ids.forEach(id => {
+    const element = $(id);
+    if (!element) return;
+    if (shouldDisable) {
+      if (element.dataset.blockedAccessWasDisabled === undefined) {
+        element.dataset.blockedAccessWasDisabled = element.disabled ? 'true' : 'false';
+      }
+      element.disabled = true;
+      element.dataset.blockedAccessDisabled = 'true';
+      element.setAttribute('aria-disabled', 'true');
+    } else if (element.dataset.blockedAccessDisabled === 'true') {
+      element.disabled = element.dataset.blockedAccessWasDisabled === 'true';
+      delete element.dataset.blockedAccessDisabled;
+      delete element.dataset.blockedAccessWasDisabled;
+      element.removeAttribute('aria-disabled');
+    }
+  });
+}
+window.setBlockedMainMenuControls = setBlockedMainMenuControls;
+
 async function applyRuntimeBlockings() {
   cachedClientIp = await getClientIp() || cachedClientIp;
   const lang = localStorage.getItem(LS.lang) || 'ru';
@@ -1700,6 +1727,7 @@ async function applyRuntimeBlockings() {
 
   const createAdsDisabledGlobally = isCreateAdsDisabledGlobally();
   currentUserIpBlocked = isIpBan;
+  setBlockedMainMenuControls(anyBlocked);
   if ($('nav-create')) {
     $('nav-create').disabled = false;
   }
@@ -1780,8 +1808,10 @@ async function applyRuntimeBlockings() {
         applyLang(langVal);
       };
     });
+    setBlockedMainMenuControls(true);
     return true;
   }
+  setBlockedMainMenuControls(false);
   return false;
 }
 
@@ -2265,6 +2295,14 @@ async function updateCrystalsInGAS(amount, isAdd = true) {
 }
 
 async function showMainMenu(updateWhat = 'both', accessPrechecked = false) {
+  if (isTokenFullyBlocked() || isTelegramIdBlocked() || currentUserIpBlocked || window.BuyAdWarnings?.isAccessLocked?.()) {
+    setBlockedMainMenuControls(true);
+    hideAllScreens();
+    show($('screen-blocked'));
+    if ($('btn-open-settings')) $('btn-open-settings').hidden = true;
+    if (tg?.SettingsButton) tg.SettingsButton.hide();
+    return;
+  }
   window.__buyAdConsentAccessAllowed = false;
   window.dispatchEvent(new Event('buyad:consent-access-changed'));
   const lang = localStorage.getItem(LS.lang) || 'ru';
@@ -2557,6 +2595,8 @@ function openBotRules() {
 
 const mainRulesButton = $('nav-rules');
 if (mainRulesButton) mainRulesButton.onclick = openBotRules;
+const blockedRulesButton = $('btn-blocked-rules');
+if (blockedRulesButton) blockedRulesButton.onclick = openBotRules;
 
 // Bind directly to the blocked-screen button. The screen is present in the
 // initial HTML, so this avoids relying only on delegated bubbling handlers.
