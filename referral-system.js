@@ -983,7 +983,7 @@
       nav.addEventListener('click', async event => {
         event.preventDefault();
         event.stopPropagation();
-        nav.disabled = false;
+        if (nav.disabled || nav.getAttribute('aria-disabled') === 'true') return;
         try {
           await openReferralScreen();
         } catch (error) {
