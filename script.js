@@ -6415,6 +6415,22 @@ document.addEventListener('click', (e) => {
         tr.appendChild(td);
       });
       tbody.appendChild(tr);
+
+      // Keep the 30-minute technical activity in its own full-width table row.
+      if (Array.isArray(row.recentEvents) && row.recentEvents.length) {
+        const eventsRow = document.createElement('tr');
+        eventsRow.className = 'plist-recent-events-row';
+        const eventsCell = document.createElement('td');
+        eventsCell.colSpan = headers.length;
+        eventsCell.style.padding = '10px 12px';
+        eventsCell.style.borderBottom = '1px solid var(--border-color, #30394d)';
+        eventsCell.style.whiteSpace = 'pre-line';
+        eventsCell.style.overflowWrap = 'anywhere';
+        eventsCell.style.background = 'var(--surface-secondary, rgba(127,127,127,.08))';
+        eventsCell.textContent = 'События за последние 30 минут:\\n• ' + row.recentEvents.join('\\n• ');
+        eventsRow.appendChild(eventsCell);
+        tbody.appendChild(eventsRow);
+      }
     });
     table.appendChild(tbody);
     wrap.appendChild(table);
