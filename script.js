@@ -2250,8 +2250,7 @@ async function showMainMenu(updateWhat = 'both', accessPrechecked = false) {
     $('nav-crystals').disabled = false;
     fetchCrystals().then(crystals => {
       currentCrystals = crystals;
-      setAdSubmitProgress(true, 99, 'Почти готово…');
-    $('crystals-count').textContent = formatNumber(currentCrystals);
+      $('crystals-count').textContent = formatNumber(currentCrystals);
       $('crystals-now').textContent = formatNumber(currentCrystals);
     }).catch(error => console.warn('Failed to refresh crystals:', error));
   }
