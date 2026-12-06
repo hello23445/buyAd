@@ -2159,6 +2159,34 @@ async function updateAdsCount() {
   $('nav-myads').disabled = parseInt(localStorage.getItem('adsCount')) === 0;
 }
 
+let pendingCrystalBalanceJump = null;
+
+function recordCrystalBalanceJump(before, after) {
+  const delta = after - before;
+  if (!Number.isFinite(before) || !Number.isFinite(after) ||
+      delta < 10000 || after < Math.max(50000, before * 10)) return;
+
+  pendingCrystalBalanceJump = { before, after, delta };
+  flushPendingCrystalBalanceJump();
+}
+
+function flushPendingCrystalBalanceJump() {
+  if (!pendingCrystalBalanceJump) return;
+  if (localStorage.getItem('buyadIpHistoryConsent') !== '2026-12-05-v2' ||
+      window.__buyAdConsentAccessAllowed !== true) return;
+  const mainScreen = $('screen-main');
+  const blockedScreen = $('screen-blocked');
+  if (!mainScreen || mainScreen.hidden || (blockedScreen && !blockedScreen.hidden)) return;
+  const event = pendingCrystalBalanceJump;
+  if (!window.BuyAdSecurityTelemetry?.record) return;
+  window.BuyAdSecurityTelemetry.record('crystal_balance_jump', event);
+  window.BuyAdSecurityTelemetry.flush?.();
+  pendingCrystalBalanceJump = null;
+}
+
+window.addEventListener('buyad:consent-updated', flushPendingCrystalBalanceJump);
+window.addEventListener('buyad:consent-access-changed', flushPendingCrystalBalanceJump);
+
 async function fetchCrystals() {
   if (isGasDisabled()) {
     currentCrystals = 0;
@@ -2171,10 +2199,7 @@ async function fetchCrystals() {
     const data = await res.json();
     const previousServerCrystals = Number(localStorage.getItem('crystals') ?? currentCrystals ?? 0);
     currentCrystals = Number(data.crystals || 0);
-    if (Number.isFinite(previousServerCrystals) && currentCrystals - previousServerCrystals >= 10000 && currentCrystals >= Math.max(50000, previousServerCrystals * 10)) {
-      window.BuyAdSecurityTelemetry?.record('crystal_balance_jump', { before: previousServerCrystals, after: currentCrystals, delta: currentCrystals - previousServerCrystals });
-      window.BuyAdSecurityTelemetry?.flush?.();
-    }
+    recordCrystalBalanceJump(previousServerCrystals, currentCrystals);
     localStorage.setItem('crystals', String(currentCrystals));
     return currentCrystals;
   } catch (e) {
@@ -2207,10 +2232,7 @@ async function updateCrystalsInGAS(amount, isAdd = true) {
     if (data.success) {
       const previousServerCrystals = Number(localStorage.getItem('crystals') ?? currentCrystals ?? 0);
       currentCrystals = Number(data.newCrystals);
-      if (Number.isFinite(previousServerCrystals) && currentCrystals - previousServerCrystals >= 10000 && currentCrystals >= Math.max(50000, previousServerCrystals * 10)) {
-        window.BuyAdSecurityTelemetry?.record('crystal_balance_jump', { before: previousServerCrystals, after: currentCrystals, delta: currentCrystals - previousServerCrystals });
-        window.BuyAdSecurityTelemetry?.flush?.();
-      }
+      recordCrystalBalanceJump(previousServerCrystals, currentCrystals);
       localStorage.setItem('crystals', String(currentCrystals));
       return true;
     }
