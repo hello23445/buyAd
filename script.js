@@ -1738,6 +1738,8 @@ async function applyRuntimeBlockings() {
   document.querySelectorAll('.edit-btn').forEach(btn => {
     btn.disabled = false;
   });
+  // Reapply after legacy reset logic so no menu action is re-enabled for a banned user.
+  setBlockedMainMenuControls(anyBlocked);
 
   if (anyBlocked) {
     hideAllScreens();
