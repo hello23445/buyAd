@@ -311,7 +311,7 @@ function sendAdNotification_(user, payload) {
     'Название рекламы: ' + adName,
     'Telegram ID создателя: ' + user.id,
     'IP-адрес создателя: ' + userIp
-  ].join('\\n');
+  ].join('\n');
   telegramBotRequest_('sendMessage', { chat_id: chatId, text: message });
   return { ok: true };
 }
