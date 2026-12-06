@@ -6387,8 +6387,8 @@ document.addEventListener('click', (e) => {
     const note = document.createElement('p');
     note.className = 'hint';
     note.textContent = buyAdUiText(
-      'Показаны совпадения IP и технические сигналы за последние 10 минут. Быстрые действия, нажатие Ctrl+Shift+I и совпадение IP не доказывают нарушение — проверяйте контекст вручную.',
-      'IP matches and technical signals from the last 10 minutes are shown. Fast actions, Ctrl+Shift+I, and shared IPs do not prove abuse; review the context manually.'
+      'Показаны совпадения IP и все зарегистрированные технические события за последние 30 минут. Быстрые действия, нажатие Ctrl+Shift+I и совпадение IP не доказывают нарушение — проверяйте контекст вручную.',
+      'IP matches and all recorded technical events from the last 30 minutes are shown. Fast actions, Ctrl+Shift+I, and shared IPs do not prove abuse; review the context manually.'
     );
     if (!telemetryAvailable) {
       note.textContent += buyAdUiText(
