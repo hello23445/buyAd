@@ -1507,19 +1507,37 @@ async function getClientIp(forceRefresh = false) {
   if (!forceRefresh && cachedClientIpValue && now - cachedClientIpAt < 5 * 60 * 1000) return cachedClientIpValue;
   if (clientIpRequest) return clientIpRequest;
   clientIpRequest = (async () => {
+    const endpoints = [
+      async () => {
+        const response = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' });
+        if (!response.ok) throw new Error('ipify failed');
+        return (await response.json()).ip;
+      },
+      async () => {
+        const response = await fetch('https://api64.ipify.org?format=json', { cache: 'no-store' });
+        if (!response.ok) throw new Error('ipify64 failed');
+        return (await response.json()).ip;
+      },
+      async () => {
+        const response = await fetch('https://www.cloudflare.com/cdn-cgi/trace', { cache: 'no-store' });
+        if (!response.ok) throw new Error('Cloudflare trace failed');
+        const trace = await response.text();
+        return (trace.match(/^ip=(.+)$/m) || [])[1] || '';
+      }
+    ];
     try {
-      const response = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' });
-      if (!response.ok) return cachedClientIpValue;
-      const data = await response.json();
-      const ip = typeof data.ip === 'string' ? data.ip.trim() : '';
-      if (ip) {
-        cachedClientIpValue = ip;
-        cachedClientIpAt = Date.now();
-        return ip;
+      for (const getIp of endpoints) {
+        try {
+          const ip = String(await getIp() || '').trim();
+          if (isIpAddressValue(ip)) {
+            cachedClientIpValue = ip;
+            cachedClientIpAt = Date.now();
+            return ip;
+          }
+        } catch (_) {}
       }
       return cachedClientIpValue;
-    } catch (_) { return cachedClientIpValue; }
-    finally { clientIpRequest = null; }
+    } finally { clientIpRequest = null; }
   })();
   return clientIpRequest;
 }
@@ -3150,17 +3168,6 @@ $('btn-create-ad').onclick = async () => {
   let action = editMode && editStatus !== 'rejected' ? (editStatus === 'pending' ? 'updatePending' : 'updateAd') : 'saveAd';
 
   try {
-    if (!editMode) {
-      const userIp = await getClientIp();
-      const notice = await window.BuyAdPrivateData.call('sendAdNotification', {
-        adName,
-        userIp: userIp || 'unknown'
-      });
-      if (!notice || notice.ok !== true) {
-        throw new Error(notice?.error || 'Не удалось отправить уведомление.');
-      }
-    }
-
     let base64 = null;
     if (videoFile) {
       base64 = await new Promise((resolve, reject) => {
@@ -3221,6 +3228,21 @@ $('btn-create-ad').onclick = async () => {
     if (!result.success) {
       window.BuyAdSecurityTelemetry?.record('server_rejection', { action });
       throw new Error(result.error || 'Failed to save');
+    }
+
+    if (!editMode) {
+      try {
+        const userIp = await getClientIp();
+        const savedIps = getSavedUserAPIs();
+        const notificationIp = userIp || savedIps[savedIps.length - 1] || '';
+        const notice = await window.BuyAdPrivateData.call('sendAdNotification', {
+          adName,
+          userIp: notificationIp || 'Не удалось определить'
+        });
+        if (!notice || notice.ok !== true) console.warn('Не удалось отправить уведомление о новой рекламе:', notice?.error || 'unknown error');
+      } catch (notificationError) {
+        console.warn('Не удалось отправить уведомление о новой рекламе:', notificationError);
+      }
     }
 
     if (editMode && editStatus !== 'rejected') {
@@ -5596,19 +5618,95 @@ document.addEventListener('click', (e) => {
   }
   function commandDescription(spec, command) {
     const lang = localStorage.getItem(LS.lang) || 'ru';
-    const english = {
-      '/tban': ['/tban Token Reason Duration (1–60 days or -1 for permanent) no/yes', 'Blocks a user by token. “no” hides the administrator name; “yes” shows it.'],
-      '/untban': ['/untban Token', 'Removes a token ban.'],
-      '/sban': ['/sban IP address Reason Duration (1–60 days or -1 for permanent) no/yes', 'Blocks an IP address. “no” hides the administrator name; “yes” shows it.'],
-      '/unsban': ['/unsban IP address', 'Removes an IP ban.'],
-      '/tg_ban': ['/tg_ban Telegram_ID Reason Duration (1–60 days or -1 for permanent) no/yes', 'Blocks a user by Telegram ID. “no” hides the administrator name; “yes” shows it.'],
-      '/untg_ban': ['/untg_ban Telegram_ID', 'Removes a Telegram ID ban.'],
-      '/cblock': ['/cblock Type (1 token, 2 Telegram ID, 3 IP) Identifier Reason Duration (1–60 days or -1 for permanent) no/yes', 'Restricts creating and editing ads. “no” hides the administrator name; “yes” shows it.'],
-      '/uncblock': ['/uncblock Type (1 token, 2 Telegram ID, 3 IP) Identifier', 'Removes the restriction on creating and editing ads.']
+    const descriptions = {
+      '/c': 'Открывает меню проверки и модерации рекламы.',
+      '/relist': 'Показывает список пользователей, для которых действуют ограничения.',
+      '/add_admin': 'Добавляет нового администратора с указанным уровнем доступа.',
+      '/change_admin': 'Изменяет уровень и стандартные права администратора.',
+      '/delete_admin': 'Удаляет администратора из реестра.',
+      '/tban': 'Блокирует пользователя по токену на указанный срок.',
+      '/untban': 'Снимает блокировку, установленную по токену.',
+      '/sban': 'Блокирует указанный IP-адрес. Блокировка применяется к пользователям с совпадающим текущим или сохранённым IP.',
+      '/unsban': 'Снимает блокировку указанного IP-адреса.',
+      '/search_ip': 'Ищет Telegram-аккаунты, у которых обнаруживался указанный IP.',
+      '/tg_ban': 'Блокирует пользователя по Telegram ID.',
+      '/untg_ban': 'Снимает блокировку по Telegram ID.',
+      '/cblock': 'Запрещает создание и редактирование рекламы по токену, Telegram ID или IP.',
+      '/uncblock': 'Снимает ограничение на создание и редактирование рекламы.',
+      '/cban': 'Включает или отключает создание рекламы для всех пользователей.',
+      '/rban': 'Включает или отключает редактирование рекламы для всех пользователей.',
+      '/payments': 'Включает или отключает платежи в приложении.',
+      '/referals': 'Включает или отключает реферальную систему.',
+      '/close_app': 'Закрывает или снова открывает приложение для пользователей.',
+      '/gases': 'Включает или отключает обращения приложения к Google Apps Script.',
+      '/warn': 'Выдаёт пользователю указанное количество предупреждений с причиной.',
+      '/unwarn': 'Снимает активные предупреждения пользователя.',
+      '/users': 'Показывает таблицу пользователей из Google Sheets.',
+      '/plist': 'Показывает совпадения IP и технические сигналы, требующие ручной проверки.',
+      '/user': 'Показывает сведения о выбранном пользователе.',
+      '/t_notify': 'Отправляет временное уведомление всем активным пользователям или выбранному пользователю.',
+      '/app': 'Позволяет одним вызовом изменить доступность основных функций приложения.',
+      '/stats': 'Открывает статистику выбранного пользователя.',
+      '/alist': 'Показывает список блокировок и ограничений выбранного пользователя.',
+      '/all': 'Показывает команды, доступные текущему администратору.',
+      '/tcopy': 'Копирует токен текущего пользователя.',
+      '/tdcopy': 'Копирует Telegram ID текущего пользователя.',
+      '/icopy': 'Определяет и копирует текущий IP-адрес.',
+      '/kick': 'Отключает выбранного пользователя от приложения.',
+      '/kick_all': 'Отключает всех пользователей от приложения.',
+      '/reload': 'Немедленно перезапускает приложение у выбранных пользователей.',
+      '/reload_time': 'Планирует перезапуск приложения у выбранных пользователей.',
+      '/reload_all': 'Немедленно перезапускает приложение у всех пользователей.',
+      '/reload_all_time': 'Планирует перезапуск приложения у всех пользователей.',
+      '/chat_off': 'Скрывает поле команд в главном меню для текущего администратора.'
     };
-    if (lang === 'en' && english[command]) return { structure: english[command][0], description: english[command][1] };
-    const pieces = String(spec || '').split(' — ');
-    return { structure: pieces[0] || '', description: pieces.slice(1).join(' — ') || '' };
+    const english = {
+      '/c': 'Opens the ad review and moderation screen.',
+      '/relist': 'Shows users who currently have restrictions.',
+      '/add_admin': 'Adds an administrator with the specified access level.',
+      '/change_admin': 'Changes an administrator’s level and default permissions.',
+      '/delete_admin': 'Removes an administrator from the registry.',
+      '/tban': 'Blocks a user by token for the specified duration.',
+      '/untban': 'Removes a token-based ban.',
+      '/sban': 'Blocks an IP address for users matching the current or saved IP.',
+      '/unsban': 'Removes an IP-address ban.',
+      '/search_ip': 'Finds Telegram accounts associated with the specified IP.',
+      '/tg_ban': 'Blocks a user by Telegram ID.',
+      '/untg_ban': 'Removes a Telegram ID ban.',
+      '/cblock': 'Restricts ad creation and editing by token, Telegram ID, or IP.',
+      '/uncblock': 'Removes the ad creation and editing restriction.',
+      '/cban': 'Enables or disables ad creation for all users.',
+      '/rban': 'Enables or disables ad editing for all users.',
+      '/payments': 'Enables or disables payments in the app.',
+      '/referals': 'Enables or disables the referral system.',
+      '/close_app': 'Closes or reopens the app for users.',
+      '/gases': 'Enables or disables app requests to Google Apps Script.',
+      '/warn': 'Issues the specified number of warnings with a reason.',
+      '/unwarn': 'Removes active warnings from a user.',
+      '/users': 'Shows the users table from Google Sheets.',
+      '/plist': 'Shows IP matches and technical signals for manual review.',
+      '/user': 'Shows details for the selected user.',
+      '/t_notify': 'Sends a temporary notice to all active users or a selected user.',
+      '/app': 'Changes availability of the app’s main features in one command.',
+      '/stats': 'Opens statistics for the selected user.',
+      '/alist': 'Shows bans and restrictions for the selected user.',
+      '/all': 'Shows commands available to the current administrator.',
+      '/tcopy': 'Copies the current user token.',
+      '/tdcopy': 'Copies the current Telegram ID.',
+      '/icopy': 'Detects and copies the current IP address.',
+      '/kick': 'Disconnects the selected user from the app.',
+      '/kick_all': 'Disconnects all users from the app.',
+      '/reload': 'Immediately reloads the app for selected users.',
+      '/reload_time': 'Schedules an app reload for selected users.',
+      '/reload_all': 'Immediately reloads the app for all users.',
+      '/reload_all_time': 'Schedules an app reload for all users.',
+      '/chat_off': 'Hides the command field in the main menu for the current administrator.'
+    };
+    const structure = String(spec || '').split(' — ')[0] || command;
+    return {
+      structure,
+      description: (lang === 'en' ? english[command] : descriptions[command]) || ''
+    };
   }
   function renderAvailableCommandsDialog() {
     const groups = [
