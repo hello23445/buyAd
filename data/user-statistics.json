@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-06T14:49:38.261Z",
+  "updatedAt": "2026-12-06T14:50:46.571Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -16,8 +16,8 @@
       "punishments": [],
       "lastSeenToken": "6ZW027KA7O61PDE1",
       "statsUpdatedAt": "2026-11-10T11:51:56.225Z",
-      "adCreatedCount": 6,
-      "lastAdCreatedAt": "2026-12-06T11:17:21.983Z"
+      "adCreatedCount": 7,
+      "lastAdCreatedAt": "2026-12-06T14:50:46.571Z"
     },
     "tg:8085105056": {
       "telegramId": "8085105056",
