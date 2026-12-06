@@ -6816,7 +6816,8 @@ document.addEventListener('click', (e) => {
           token: (tokensById.get(String(item.telegramId || '')) || []).join(', ') || '—',
           ipHash: String(item.ipHash || ''),
           suspicion: String(item.suspicion || ''),
-          reasons: Array.isArray(item.reasons) ? item.reasons.map(reason => String(reason || '')) : []
+          reasons: Array.isArray(item.reasons) ? item.reasons.map(reason => String(reason || '')) : [],
+          recentEvents: Array.isArray(item.recentEvents) ? item.recentEvents.map(event => String(event || '')) : []
         })), telemetryAvailable);
         return;
       }
