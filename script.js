@@ -3118,6 +3118,8 @@ $('footer-remove').onclick = async () => {
 };
 
 function setAdSubmitProgress(active, percent = 0, stage = '') {
+  // The upload overlay is only activated by the ad create/edit submit flow,
+  // never during initial application startup or generic preloaders.
   const button = $('btn-create-ad');
   const loader = $('ad-submit-loader');
   const bar = $('ad-submit-loader-bar');
