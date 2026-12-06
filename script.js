@@ -1244,7 +1244,8 @@ $('admin-clear-localstorage')?.addEventListener('click', async () => {
       if (params && Array.isArray(params.userIPs)) query.set('userIPs', JSON.stringify(params.userIPs));
       if (params && Object.keys(params).some(key => key !== 'userIp' && key !== 'userIPs')) {
         const payload = { ...params };
-        delete payload.userIp;
+        // sendAdNotification reads userIp from the JSON payload on GAS.
+        // Keep the top-level userIp for legacy actions, but also include it here.
         delete payload.userIPs;
         query.set('payload', JSON.stringify(payload));
       }
