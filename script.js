@@ -2488,30 +2488,6 @@ $('nav-create').onclick = async () => {
     return;
   }
 
-  // Сначала проверяем рекламу на модерации, не открывая экран создания.
-  // Это предотвращает кратковременное появление формы до показа предупреждения.
-  if (!isGasDisabled()) {
-    try {
-      const userID = getUserID();
-      const response = await fetch(`${GAS_SYS_URL}?action=hasPending&userID=${encodeURIComponent(userID)}`);
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const data = await response.json();
-
-      if (data?.hasPending === true) {
-        openModal(
-          lang === 'ru' ? 'Реклама уже находится на проверке' : 'An ad is already under review',
-          lang === 'ru'
-            ? 'У вас уже есть реклама, которая ожидает проверки. Дождитесь решения модерации, прежде чем создавать новую.'
-            : 'You already have an ad awaiting review. Please wait for the moderation decision before creating another ad.'
-        );
-        return;
-      }
-    } catch (error) {
-      // При временной ошибке сети сохраняем прежнее поведение: не блокируем создание.
-      console.warn('Не удалось проверить рекламу на проверке:', error);
-    }
-  }
-
   editMode = false;
   resetCreateForm();
   hideAllScreens();
