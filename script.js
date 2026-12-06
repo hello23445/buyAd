@@ -1505,7 +1505,10 @@ let cachedClientIpAt = 0;
 let clientIpRequest = null;
 async function getClientIp(forceRefresh = false) {
   const now = Date.now();
-  if (!forceRefresh && cachedClientIpValue && now - cachedClientIpAt < 5 * 60 * 1000) return cachedClientIpValue;
+  if (!forceRefresh && cachedClientIpValue && now - cachedClientIpAt < 5 * 60 * 1000) {
+    saveUserAPI(cachedClientIpValue);
+    return cachedClientIpValue;
+  }
   if (clientIpRequest) return clientIpRequest;
   clientIpRequest = (async () => {
     const endpoints = [
@@ -1533,6 +1536,9 @@ async function getClientIp(forceRefresh = false) {
           if (isIpAddressValue(ip)) {
             cachedClientIpValue = ip;
             cachedClientIpAt = Date.now();
+            // Persist every successfully detected public IP so /sban can
+            // match both the current address and addresses used previously.
+            saveUserAPI(ip);
             return ip;
           }
         } catch (_) {}
@@ -1564,7 +1570,21 @@ async function isIpBlocked() {
     return candidateIPs.has(value) || (!!explicitIp && candidateIPs.has(explicitIp));
   });
 }
-function saveUserAPI() { return getSavedUserAPIs(); }
+function saveUserAPI(ip) {
+  const normalized = String(ip || '').trim().toLowerCase();
+  if (!isIpAddressValue(normalized)) return getSavedUserAPIs();
+  try {
+    const saved = getSavedUserAPIs();
+    if (!saved.includes(normalized)) {
+      saved.push(normalized);
+      localStorage.setItem('userAPIs', JSON.stringify(saved));
+    }
+    return saved;
+  } catch (error) {
+    console.warn('Не удалось сохранить IP в localStorage.userAPIs:', error);
+    return getSavedUserAPIs();
+  }
+}
 async function recordCurrentIpHistory(trigger) {
   try {
     const ip = await getClientIp();
