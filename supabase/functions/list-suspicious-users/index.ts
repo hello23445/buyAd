@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
     }
 
     const results: Array<{ telegramId: string; ipHash: string; sharedAccounts: number; suspicion: string; reasons: string[] }> = [];
-    const resultById = new Map<string, { telegramId: string; ipHash: string; sharedAccounts: number; suspicion: string; reasons: string[] }>();
+    const resultById = new Map<string, { telegramId: string; ipHash: string; sharedAccounts: number; suspicion: string; reasons: string[]; sharedIpOccurrences: number }>();
     for (const [fingerprint, accounts] of groups) {
       const count = accounts.size;
       if (count < 2) continue;
@@ -70,11 +70,12 @@ Deno.serve(async (req) => {
           reasons: [
             "Один и тот же IP-хеш зафиксирован у " + count + " разных Telegram-аккаунтов.",
             "Совпадение IP может объясняться общей сетью, мобильным оператором или VPN и само по себе не подтверждает нарушение."
-          ]
+          ],
+          sharedIpOccurrences: 1
         };
         if (resultById.has(id)) {
           const existing = resultById.get(id)!;
-          existing.reasons.push(...item.reasons);
+          existing.sharedIpOccurrences += 1;
           existing.sharedAccounts = Math.max(existing.sharedAccounts, count);
         } else resultById.set(id, item);
       }
@@ -141,7 +142,8 @@ Deno.serve(async (req) => {
             ipHash: "",
             sharedAccounts: 0,
             suspicion: "Технические сигналы — требуется ручная проверка",
-            reasons: ["Технические события за последние 10 минут:", ...reasons]
+            reasons: ["Технические события за последние 10 минут:", ...reasons],
+            sharedIpOccurrences: 0
           });
         }
       }
@@ -150,18 +152,50 @@ Deno.serve(async (req) => {
       console.warn("Security telemetry table is unavailable; returning IP matches only:", telemetryError);
     }
 
-    // Merge repeated explanations into one line and show how many times the same
-    // signal recurred for this account (for example: "Рецидив x3").
+    // Deduplicate reasons by meaning. Shared-IP explanations are represented once,
+    // with a recurrence count based on distinct shared-IP groups, not repeated text.
     for (const item of resultById.values()) {
-      const reasonCounts = new Map<string, number>();
-      for (const reason of item.reasons) {
-        const normalized = String(reason || "").trim();
-        if (!normalized) continue;
-        reasonCounts.set(normalized, (reasonCounts.get(normalized) || 0) + 1);
+      const output: string[] = [];
+      const exactCounts = new Map<string, number>();
+      let sharedIpReason = "";
+      let technicalHeaderAdded = false;
+      for (const rawReason of item.reasons) {
+        const reason = String(rawReason || "").trim();
+        if (!reason) continue;
+        const sharedMatch = reason.match(/^Один и тот же IP-хеш зафиксирован у (\\d+) разных Telegram-аккаунтов\\.$/);
+        if (sharedMatch) {
+          const n = Number(sharedMatch[1]);
+          const previous = sharedIpReason.match(/у (\\d+) разных Telegram-аккаунтов/);
+          if (!previous || n > Number(previous[1])) sharedIpReason = reason;
+          continue;
+        }
+        if (reason === "Совпадение IP может объясняться общей сетью, мобильным оператором или VPN и само по себе не подтверждает нарушение.") {
+          if (!exactCounts.has(reason)) exactCounts.set(reason, 1);
+          continue;
+        }
+        if (reason === "Технические события за последние 10 минут:") {
+          if (!technicalHeaderAdded) {
+            output.push(reason);
+            technicalHeaderAdded = true;
+          }
+          continue;
+        }
+        exactCounts.set(reason, (exactCounts.get(reason) || 0) + 1);
       }
-      item.reasons = [...reasonCounts.entries()].map(([reason, count]) =>
-        count > 1 ? reason + "\nРецидив x" + count : reason
-      );
+      if (sharedIpReason) {
+        output.unshift(sharedIpReason);
+        if (item.sharedIpOccurrences > 1) output.splice(1, 0, "Рецидив x" + item.sharedIpOccurrences);
+        output.splice(item.sharedIpOccurrences > 1 ? 2 : 1, 0,
+          "Совпадение IP может объясняться общей сетью, мобильным оператором или VPN и само по себе не подтверждает нарушение.");
+      }
+      for (const [reason, count] of exactCounts) {
+        if (reason.startsWith("Совпадение IP может объясняться")) {
+          if (!sharedIpReason) output.push(reason);
+          continue;
+        }
+        output.push(count > 1 ? reason + "\\nРецидив x" + count : reason);
+      }
+      item.reasons = output;
       results.push(item);
     }
     results.sort((a, b) => b.sharedAccounts - a.sharedAccounts || a.telegramId.localeCompare(b.telegramId));
