@@ -2169,10 +2169,11 @@ async function fetchCrystals() {
     const userID = getUserID();
     const res = await fetch(`${GAS_SYS_URL}?action=getUserCrystals&userID=${userID}`);
     const data = await res.json();
-    const previousServerCrystals = currentCrystals;
-    currentCrystals = data.crystals || 0;
-    if (previousServerCrystals > 0 && currentCrystals - previousServerCrystals >= 10000 && currentCrystals >= previousServerCrystals * 10) {
-      window.BuyAdSecurityTelemetry?.record('crystal_balance_jump', { delta: currentCrystals - previousServerCrystals });
+    const previousServerCrystals = Number(localStorage.getItem('crystals') ?? currentCrystals ?? 0);
+    currentCrystals = Number(data.crystals || 0);
+    if (Number.isFinite(previousServerCrystals) && currentCrystals - previousServerCrystals >= 10000 && currentCrystals >= Math.max(50000, previousServerCrystals * 10)) {
+      window.BuyAdSecurityTelemetry?.record('crystal_balance_jump', { before: previousServerCrystals, after: currentCrystals, delta: currentCrystals - previousServerCrystals });
+      window.BuyAdSecurityTelemetry?.flush?.();
     }
     localStorage.setItem('crystals', String(currentCrystals));
     return currentCrystals;
@@ -2204,10 +2205,11 @@ async function updateCrystalsInGAS(amount, isAdd = true) {
     const res = await fetch(`${GAS_SYS_URL}?action=${action}&userID=${userID}&amount=${amount}`);
     const data = await res.json();
     if (data.success) {
-      const previousServerCrystals = currentCrystals;
-      currentCrystals = data.newCrystals;
-      if (previousServerCrystals > 0 && currentCrystals - previousServerCrystals >= 10000 && currentCrystals >= previousServerCrystals * 10) {
-        window.BuyAdSecurityTelemetry?.record('crystal_balance_jump', { delta: currentCrystals - previousServerCrystals });
+      const previousServerCrystals = Number(localStorage.getItem('crystals') ?? currentCrystals ?? 0);
+      currentCrystals = Number(data.newCrystals);
+      if (Number.isFinite(previousServerCrystals) && currentCrystals - previousServerCrystals >= 10000 && currentCrystals >= Math.max(50000, previousServerCrystals * 10)) {
+        window.BuyAdSecurityTelemetry?.record('crystal_balance_jump', { before: previousServerCrystals, after: currentCrystals, delta: currentCrystals - previousServerCrystals });
+        window.BuyAdSecurityTelemetry?.flush?.();
       }
       localStorage.setItem('crystals', String(currentCrystals));
       return true;
