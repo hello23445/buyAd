@@ -3116,6 +3116,34 @@ $('footer-remove').onclick = async () => {
   updatePreview();
 };
 
+function setAdSubmitProgress(active) {
+  const button = $('btn-create-ad');
+  const progress = $('create-ad-progress');
+  const progressText = $('create-ad-progress-text');
+  if (progress) progress.hidden = !active;
+  if (button) {
+    button.disabled = !!active;
+    button.setAttribute('aria-busy', active ? 'true' : 'false');
+    const label = button.querySelector('span');
+    if (label && active) {
+      const lang = localStorage.getItem(LS.lang) || 'ru';
+      label.textContent = lang === 'ru'
+        ? (editMode ? 'Сохранение изменений…' : 'Создание рекламы…')
+        : (editMode ? 'Saving changes…' : 'Creating ad…');
+    } else if (label && !active) {
+      const lang = localStorage.getItem(LS.lang) || 'ru';
+      const key = editMode ? 'saveChanges' : 'createBtn';
+      label.textContent = i18n[lang]?.[key] || (editMode ? 'Сохранить изменения' : 'Создать рекламу');
+    }
+  }
+  if (progressText) {
+    const lang = localStorage.getItem(LS.lang) || 'ru';
+    progressText.textContent = active
+      ? (lang === 'ru' ? 'Загрузка и сохранение рекламы…' : 'Uploading and saving ad…')
+      : '';
+  }
+}
+
 $('btn-create-ad').onclick = async () => {
   const lang = localStorage.getItem(LS.lang) || 'ru';
 
@@ -3161,7 +3189,7 @@ $('btn-create-ad').onclick = async () => {
     if (newTotalCost > currentCrystals) return openModal(i18n[lang].notEnoughCrystals, '');
   }
 
-  showPreloader();
+  setAdSubmitProgress(true);
 
   let adName = (editMode && editStatus !== 'rejected') ? editName : 'Ad_' + rand(12);
   let url = editMode && editStatus !== 'rejected' ? (editStatus === 'pending' ? GAS_SYS_URL : GAS_ADS_URL) : GAS_SYS_URL;
@@ -3195,23 +3223,23 @@ $('btn-create-ad').onclick = async () => {
 
     // Recheck bans, user restrictions and warning limits immediately before sending.
     if (await applyRuntimeBlockings()) {
-      hidePreloader();
+      setAdSubmitProgress(false);
       return;
     }
     if (blockInApp.includes(localStorage.getItem(LS.token) || '') ||
         findCreateRestrictionEntry() ||
         (editMode ? isEditingDisabledGlobally() : isCreateAdsDisabledGlobally())) {
-      hidePreloader();
+      setAdSubmitProgress(false);
       showFeatureBlockedModal(editMode ? 'edit' : 'create');
       return;
     }
     if (!editMode && window.BuyAdWarnings?.getActiveWarningCount?.() >= 2 && !window.BuyAdWarnings?.canCreateAdToday?.()) {
-      hidePreloader();
+      setAdSubmitProgress(false);
       openModal(buyAdUiText('Лимит создания рекламы', 'Ad creation limit'), buyAdUiText('При 2/3 предупреждениях можно создать только одну рекламу в день. Вы уже использовали дневной лимит.', 'With 2/3 warnings, only one ad can be created per day. You have already used today’s limit.'));
       return;
     }
     if (!editMode && window.BuyAdWarnings?.isPlatformRestricted?.(selectedPlatform)) {
-      hidePreloader();
+      setAdSubmitProgress(false);
       openModal(buyAdUiText('Функция недоступна. Эта площадка заблокирована при наличии предупреждения.', 'Feature unavailable. This platform is blocked while a warning is active.'), '');
       return;
     }
@@ -3275,13 +3303,13 @@ $('btn-create-ad').onclick = async () => {
     const successMsg = editMode ? i18n[lang].adEdited : i18n[lang].adSentForReview;
     const returnCallback = () => {
       if (editMode && previousEditScreen === 'screen-myads') {
-        hidePreloader(); // Явно скрываем прелоадер перед показом экрана
+        setAdSubmitProgress(false); // Явно скрываем прелоадер перед показом экрана
         hideAllScreens();
         show($('screen-myads'));
         loadMyAds(true); // skipPreloader = true
         previousEditScreen = null;
       } else {
-        hidePreloader();
+        setAdSubmitProgress(false);
         showMainMenu();
       }
     };
@@ -3295,7 +3323,7 @@ $('btn-create-ad').onclick = async () => {
   } catch (e) {
     openModal(i18n[lang].failedToSaveAd + (e.message ? `: ${e.message}` : ''), '');
   } finally {
-    hidePreloader();
+    setAdSubmitProgress(false);
   }
 };
 
