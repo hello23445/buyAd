@@ -3158,34 +3158,27 @@ function setAdSubmitProgress(active, percent = 0, stage = '') {
   }
 }
 
-function sendAdSaveRequest(url, params, body) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', url + '?' + params.toString(), true);
-    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-    xhr.upload.onprogress = event => {
-      if (!event.lengthComputable || !event.total) return;
-      const percent = 25 + Math.round((event.loaded / event.total) * 60);
-      setAdSubmitProgress(true, Math.min(85, percent), 'Отправка данных на сервер…');
-    };
-    xhr.upload.onload = () => setAdSubmitProgress(true, 90, 'Данные отправлены. Ожидание ответа сервера…');
-    xhr.onload = () => {
-      try {
-        const result = JSON.parse(xhr.responseText || '{}');
-        if (xhr.status < 200 || xhr.status >= 300) {
-          reject(new Error(result.error || 'HTTP ' + xhr.status));
-          return;
-        }
-        resolve(result);
-      } catch (error) {
-        reject(new Error('Не удалось обработать ответ сервера: ' + error.message));
-      }
-    };
-    xhr.onerror = () => reject(new Error('Ошибка сети при отправке рекламы.'));
-    xhr.ontimeout = () => reject(new Error('Истекло время ожидания ответа сервера.'));
-    xhr.timeout = 180000;
-    xhr.send(body || '');
+async function sendAdSaveRequest(url, params, body) {
+  // Keep the simple form-encoded fetch used by the Apps Script endpoint.
+  // XMLHttpRequest upload progress listeners can trigger a CORS preflight
+  // that Google Apps Script web apps do not reliably handle.
+  const response = await fetch(`${url}?${params.toString()}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded'
+    },
+    body: body || ''
   });
+  let result;
+  try {
+    result = await response.json();
+  } catch (error) {
+    throw new Error('Не удалось прочитать ответ сервера: ' + error.message);
+  }
+  if (!response.ok) {
+    throw new Error(result?.error || 'HTTP ' + response.status);
+  }
+  return result;
 }
 
 $('btn-create-ad').onclick = async () => {
@@ -3299,7 +3292,7 @@ $('btn-create-ad').onclick = async () => {
 
     setAdSubmitProgress(true, 25, 'Отправка данных на сервер…');
     const result = await sendAdSaveRequest(url, params, base64 || '');
-    setAdSubmitProgress(true, 94, 'Сервер обрабатывает рекламу…');
+    setAdSubmitProgress(true, 94, 'Ответ сервера получен…');
     if (!result.success) {
       window.BuyAdSecurityTelemetry?.record('server_rejection', { action });
       throw new Error(result.error || 'Failed to save');
