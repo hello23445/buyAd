@@ -2496,6 +2496,14 @@ $('nav-create').onclick = async () => {
 
   // Открываем форму сразу, а затем проверяем, есть ли у пользователя реклама на проверке.
   if (!isGasDisabled()) {
+    const createButton = $('btn-create-ad');
+    const createButtonLabel = createButton?.querySelector('[data-i18n="createBtn"]');
+    const originalButtonLabel = createButtonLabel?.textContent || '';
+    if (createButton) {
+      createButton.disabled = true;
+      if (createButtonLabel) createButtonLabel.textContent = lang === 'ru' ? 'Загрузка…' : 'Loading…';
+    }
+
     try {
       const userID = getUserID();
       const response = await fetch(`${GAS_SYS_URL}?action=hasPending&userID=${encodeURIComponent(userID)}`);
@@ -2512,6 +2520,9 @@ $('nav-create').onclick = async () => {
       }
     } catch (error) {
       console.warn('Не удалось проверить рекламу на проверке:', error);
+    } finally {
+      if (createButton) createButton.disabled = false;
+      if (createButtonLabel) createButtonLabel.textContent = originalButtonLabel;
     }
   }
 };
