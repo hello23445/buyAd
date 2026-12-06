@@ -2530,44 +2530,6 @@ function openBotRules() {
   content.className = 'rules rules__text';
   content.innerHTML = rulesText || (lang === 'ru' ? 'Правила временно недоступны.' : 'Rules are temporarily unavailable.');
 
-  // Add a small reset control beside section 4 in the rules.
-  const sectionFour = Array.from(content.querySelectorAll('b')).find(el =>
-    /^4\.\s/.test((el.textContent || '').trim())
-  );
-  if (sectionFour) {
-    const resetButton = document.createElement('button');
-    resetButton.type = 'button';
-    resetButton.className = 'rules-storage-reset';
-    resetButton.textContent = '🔹';
-    resetButton.title = lang === 'ru' ? 'Сбросить данные приложения' : 'Reset app data';
-    resetButton.setAttribute('aria-label', resetButton.title);
-    resetButton.style.cssText = 'margin-left:8px;padding:2px 6px;border:0;background:transparent;cursor:pointer;font:inherit;vertical-align:middle;';
-    resetButton.addEventListener('click', async () => {
-      const confirmed = await confirmAdminMenuAction(
-        lang === 'ru' ? 'Очистить данные приложения?' : 'Clear app data?',
-        lang === 'ru'
-          ? 'Будет полностью очищено локальное хранилище приложения (localStorage), включая настройки и сохранённые на этом устройстве данные. После этого приложение перезапустится. Продолжить?'
-          : 'The app local storage (localStorage) will be completely cleared, including settings and data saved on this device. The app will then restart. Continue?',
-        lang === 'ru' ? 'Очистить и перезапустить' : 'Clear and restart',
-        true
-      );
-      if (!confirmed) return;
-      try {
-        localStorage.clear();
-        window.location.reload();
-      } catch (error) {
-        openModal(
-          lang === 'ru' ? 'Не удалось очистить данные' : 'Could not clear data',
-          lang === 'ru'
-            ? 'Браузер не разрешил очистить локальное хранилище. Попробуйте перезапустить приложение вручную.'
-            : 'The browser did not allow local storage to be cleared. Please restart the app manually.',
-          [{ text: lang === 'ru' ? 'Понятно' : 'OK', class: 'btn btn--primary' }]
-        );
-      }
-    });
-    sectionFour.insertAdjacentElement('afterend', resetButton);
-  }
-
   body.appendChild(content);
   actions.replaceChildren();
   const closeButton = document.createElement('button');
