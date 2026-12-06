@@ -4079,7 +4079,8 @@ async function loadMyAds(skipPreloader = false, ipHistoryTrigger = '') {
             nameLine.prepend(label);
           });
         }
-        const targetCard = list.querySelector(`.ad-card[data-ad-name="${CSS.escape(initialName)}"]`);
+        const targetCard = Array.from(list.querySelectorAll('.ad-card'))
+          .find(card => card.dataset.adName === initialName);
         const targetCheckbox = targetCard?.querySelector('.ad-delete-checkbox');
         if (targetCheckbox && !targetCheckbox.disabled) {
           targetCheckbox.checked = true;
