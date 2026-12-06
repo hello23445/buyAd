@@ -1297,7 +1297,7 @@
     const button = event.target.closest('button,[role="button"]');
     if (!button) return;
     const lock = activeLock(rows);
-    if (lock && !['btn-support', 'btn-copy-token-blocked', 'btn-copy-telegram-id-blocked', 'nav-warnings', 'nav-referral', 'blocked-warning-list', 'back-from-warnings'].includes(button.id) && !button.closest('#blocked-lang-buttons')) {
+    if (lock && !['btn-support', 'btn-blocked-rules', 'btn-copy-token-blocked', 'btn-copy-telegram-id-blocked', 'nav-warnings', 'nav-referral', 'blocked-warning-list', 'back-from-warnings'].includes(button.id) && !button.closest('#blocked-lang-buttons')) {
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
