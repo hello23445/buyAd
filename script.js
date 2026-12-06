@@ -1499,6 +1499,28 @@ function isTelegramIdBlocked() {
   return telegramId && !!findPunishmentEntry('BlockedUsersTelegramID', telegramId);
 }
 
+function isThreeOfThreeWarningBlocked() {
+  return Number(window.BuyAdWarnings?.getActiveWarningCount?.() || 0) >= 3;
+}
+
+function isAccountAccessBlocked() {
+  const token = localStorage.getItem(LS.token) || '';
+  return isTokenFullyBlocked() || isTelegramIdBlocked() || currentUserIpBlocked ||
+    blockInApp.includes(token) || isThreeOfThreeWarningBlocked();
+}
+
+function updateMainMenuBlockedControls(forceBlocked) {
+  const blocked = forceBlocked === true || isAccountAccessBlocked();
+  ['btn-open-settings', 'nav-create', 'nav-myads', 'nav-crystals', 'nav-referral'].forEach(id => {
+    const button = $(id);
+    if (!button) return;
+    button.disabled = blocked;
+    button.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+    button.style.pointerEvents = blocked ? 'none' : '';
+  });
+  return blocked;
+}
+
 // Resolve the public IP only when an explicit history event needs to be recorded.
 let cachedClientIpValue = null;
 let cachedClientIpAt = 0;
@@ -1697,18 +1719,10 @@ async function applyRuntimeBlockings() {
 
   const blockedByIpOrTelegram = isTelegramBan || isIpBan;
   const anyBlocked = isTokenBan || blockedByIpOrTelegram;
-
-  const createAdsDisabledGlobally = isCreateAdsDisabledGlobally();
   currentUserIpBlocked = isIpBan;
-  if ($('nav-create')) {
-    $('nav-create').disabled = false;
-  }
-  if ($('btn-create-ad')) {
-    $('btn-create-ad').disabled = false;
-  }
-  document.querySelectorAll('.edit-btn').forEach(btn => {
-    btn.disabled = false;
-  });
+  updateMainMenuBlockedControls(anyBlocked || blockInApp.includes(token) || isThreeOfThreeWarningBlocked());
+  if ($('btn-create-ad')) $('btn-create-ad').disabled = anyBlocked || isThreeOfThreeWarningBlocked();
+  document.querySelectorAll('.edit-btn').forEach(btn => { btn.disabled = anyBlocked || isThreeOfThreeWarningBlocked(); });
 
   if (anyBlocked) {
     hideAllScreens();
@@ -2177,7 +2191,7 @@ async function updateAdsCount() {
       $('ads-count').textContent = localStorage.getItem('adsCount') || 0;
     }
   }
-  $('nav-myads').disabled = parseInt(localStorage.getItem('adsCount')) === 0;
+  $('nav-myads').disabled = isAccountAccessBlocked() || parseInt(localStorage.getItem('adsCount')) === 0;
 }
 
 let pendingCrystalBalanceJump = null;
@@ -2282,6 +2296,7 @@ async function showMainMenu(updateWhat = 'both', accessPrechecked = false) {
   show($('screen-main'));
   window.dispatchEvent(new Event('buyad:main-menu-shown'));
   $('nav-admin').hidden = !isAdmin;
+  updateMainMenuBlockedControls();
   updateAdminLevelBadge();
 
   // Show cached values immediately. Network refreshes must never delay the main menu.
@@ -2325,6 +2340,7 @@ function hideAllScreens() {
 }
 
 $('btn-open-settings').onclick = () => {
+  if (updateMainMenuBlockedControls()) return;
   previousScreen = document.querySelector('.screen:not([hidden])').id || 'screen-main';
   hideAllScreens();
   $('btn-open-settings').disabled = true;
@@ -2441,6 +2457,7 @@ $('nav-admin').onclick = () => {
 };
 
 $('nav-create').onclick = async () => {
+  if (updateMainMenuBlockedControls()) return;
   const lang = localStorage.getItem(LS.lang) || 'ru';
   if (isCreateAdsDisabledGlobally()) {
     showFeatureBlockedModal('create');
@@ -2502,7 +2519,7 @@ function updateMyAdsRefreshButton() {
 }
 $('myads-refresh').onclick=async()=>{const last=Number(localStorage.getItem(MY_ADS_REFRESH_STORAGE_KEY)||0);if(Date.now()-last<MY_ADS_REFRESH_COOLDOWN){updateMyAdsRefreshButton();return;}localStorage.setItem(MY_ADS_REFRESH_STORAGE_KEY,String(Date.now()));updateMyAdsRefreshButton();await loadMyAds(false, 'manual_refresh');};
 setInterval(updateMyAdsRefreshButton,1000);
-$('nav-myads').onclick=()=>{hideAllScreens();show($('screen-myads'));if(!myAdsLoadedOnce){myAdsLoadedOnce=true;loadMyAds();}updateMyAdsRefreshButton();};
+$('nav-myads').onclick=()=>{if(updateMainMenuBlockedControls())return;hideAllScreens();show($('screen-myads'));if(!myAdsLoadedOnce){myAdsLoadedOnce=true;loadMyAds();}updateMyAdsRefreshButton();};
 
 let statisticsPreviousScreen = 'screen-myads';
 
@@ -2557,6 +2574,19 @@ function openBotRules() {
 
 const mainRulesButton = $('nav-rules');
 if (mainRulesButton) mainRulesButton.onclick = openBotRules;
+const blockedRulesButton = $('btn-blocked-rules');
+if (blockedRulesButton) blockedRulesButton.onclick = openBotRules;
+
+// Keep the rules dialog open until the user explicitly presses one of its close controls.
+document.addEventListener('keydown', event => {
+  if (isRulesModalOpen && event.key === 'Escape') event.preventDefault();
+}, true);
+$('modal-overlay')?.addEventListener('click', event => {
+  if (isRulesModalOpen && event.target === $('modal-overlay')) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
 
 // Bind directly to the blocked-screen button. The screen is present in the
 // initial HTML, so this avoids relying only on delegated bubbling handlers.
@@ -2565,6 +2595,7 @@ $('nav-report').onclick = () => {
 };
 
 $('nav-crystals').onclick = () => {
+  if (updateMainMenuBlockedControls()) return;
   hideAllScreens();
   show($('screen-crystals'));
   loadCrystals();
