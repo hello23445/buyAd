@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-06T15:03:49.853Z",
+  "updatedAt": "2026-12-06T15:05:27.060Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -885,6 +885,19 @@
           "adminNameHidden": false,
           "adminLevel": 5,
           "removedAt": "2026-12-06T09:10:52.918Z"
+        },
+        {
+          "id": "ip_ban:217.60.100.194:1796569527060",
+          "kind": "ip_ban",
+          "identifier": "217.60.100.194",
+          "identifierType": "ip",
+          "issuedAt": "2026-12-06T15:05:27.060Z",
+          "expiresAt": "",
+          "durationDays": null,
+          "reason": "cheat",
+          "adminName": "Главный администратор",
+          "adminNameHidden": false,
+          "adminLevel": 5
         }
       ]
     }
