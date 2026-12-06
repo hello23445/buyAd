@@ -162,10 +162,10 @@ Deno.serve(async (req) => {
       for (const rawReason of item.reasons) {
         const reason = String(rawReason || "").trim();
         if (!reason) continue;
-        const sharedMatch = reason.match(/^Один и тот же IP-хеш зафиксирован у (\\d+) разных Telegram-аккаунтов\\.$/);
+        const sharedMatch = reason.match(/^Один и тот же IP-хеш зафиксирован у (\d+) разных Telegram-аккаунтов\\.$/);
         if (sharedMatch) {
           const n = Number(sharedMatch[1]);
-          const previous = sharedIpReason.match(/у (\\d+) разных Telegram-аккаунтов/);
+          const previous = sharedIpReason.match(/у (\d+) разных Telegram-аккаунтов/);
           if (!previous || n > Number(previous[1])) sharedIpReason = reason;
           continue;
         }
@@ -193,7 +193,7 @@ Deno.serve(async (req) => {
           if (!sharedIpReason) output.push(reason);
           continue;
         }
-        output.push(count > 1 ? reason + "\\nРецидив x" + count : reason);
+        output.push(count > 1 ? reason + "\nРецидив x" + count : reason);
       }
       item.reasons = output;
       results.push(item);
