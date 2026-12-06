@@ -55,8 +55,8 @@ Deno.serve(async (req) => {
       accounts.set(record.telegram_id, (accounts.get(record.telegram_id) || 0) + 1);
     }
 
-    const results: Array<{ telegramId: string; ipHash: string; sharedAccounts: number; suspicion: string; reasons: string[] }> = [];
-    const resultById = new Map<string, { telegramId: string; ipHash: string; sharedAccounts: number; suspicion: string; reasons: string[]; sharedIpOccurrences: number }>();
+    const results: Array<{ telegramId: string; ipHash: string; sharedAccounts: number; suspicion: string; reasons: string[]; recentEvents?: string[] }> = [];
+    const resultById = new Map<string, { telegramId: string; ipHash: string; sharedAccounts: number; suspicion: string; reasons: string[]; sharedIpOccurrences: number; recentEvents?: string[] }>();
     for (const [fingerprint, accounts] of groups) {
       const count = accounts.size;
       if (count < 2) continue;
@@ -131,9 +131,9 @@ Deno.serve(async (req) => {
         const eventSummary = Array.from(eventTotals.entries())
           .sort((a, b) => b[1] - a[1])
           .map(([type, total]) => (typeLabels[type] || type) + ": " + total);
+        const recentEvents = eventSummary.length ? eventSummary : ["Нет зарегистрированных событий"];
         const lastActivityAt = recent.reduce((latest, event) => Math.max(latest, event.at), 0);
-        reasons.push("События за последние 30 минут: " + (eventSummary.length ? eventSummary.join("; ") : "нет"));
-        if (lastActivityAt) reasons.push("Последнее событие: " + new Date(lastActivityAt).toLocaleString("ru-RU"));
+        if (lastActivityAt) recentEvents.push("Последнее событие: " + new Date(lastActivityAt).toLocaleString("ru-RU"));
         const pointerCount = count("pointer_activity");
         if (pointerCount >= 500) reasons.push("За 30 минут зарегистрировано много перемещений указателя (" + pointerCount + " событий-счётчиков); координаты не записывались. Это слабый сигнал и не доказывает автоматизацию.");
         const activityCount = count("ui_activity_burst");
@@ -151,11 +151,15 @@ Deno.serve(async (req) => {
         if (rejections >= 2) reasons.push("За 10 минут сервер отклонил " + rejections + " запросов сохранения рекламы; это также может быть следствием обычных ошибок или ограничений.");
         for (const event of recent.filter(item => item.type === "crystal_balance_jump")) {
           const delta = Number(event.data.delta || 0);
-          if (delta >= 10000) reasons.push("После обновления баланса приложение зафиксировало скачок примерно на " + delta.toLocaleString("ru-RU") + " кристаллов; проверьте серверную историю начислений и покупок.");
+          if (delta >= 10000) {
+            const before = Number(event.data.before);
+            const after = Number(event.data.after);
+            reasons.push("Скачок баланса кристаллов: " + (Number.isFinite(before) ? before.toLocaleString("ru-RU") : "?") + " → " + (Number.isFinite(after) ? after.toLocaleString("ru-RU") : "?") + " (+" + delta.toLocaleString("ru-RU") + "). Проверьте серверную историю начислений и покупок.");
+          }
         }
         const existing = resultById.get(id);
         if (existing) {
-          existing.reasons.push("Технические события за последние 30 минут:");
+          existing.recentEvents = recentEvents;
           existing.reasons.push(...reasons);
           existing.suspicion += "; есть технические сигналы для проверки";
         } else {
@@ -164,7 +168,8 @@ Deno.serve(async (req) => {
             ipHash: "",
             sharedAccounts: 0,
             suspicion: "Технические сигналы — требуется ручная проверка",
-            reasons: ["Технические события за последние 10 минут:", ...reasons],
+            reasons,
+            recentEvents,
             sharedIpOccurrences: 0
           });
         }
