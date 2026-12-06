@@ -2319,6 +2319,7 @@ async function showMainMenu(updateWhat = 'both', accessPrechecked = false) {
   // Проверяем: 1) флаг disableCreateAds 2) забан на создание рекламы
   const isBannedFromAds = banForeverAds.includes(token) || isTokenCreateBlocked();
   $('nav-create').disabled = isCreateAdsDisabledGlobally() || isBannedFromAds;
+  updateMainMenuBlockedControls();
 
   // Only open the consent dialog after the main screen and its initial data are ready.
   // All account-level restrictions are rechecked immediately before enabling it.
