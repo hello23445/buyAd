@@ -1323,6 +1323,9 @@
   }, true);
 
   window.BuyAdWarnings = {
+    // Shared access gate used by script.js before rendering the main menu.
+    ensureLoaded: loadCloudWarnings,
+    isAccessLocked: () => !!activeLock(warningsFor(currentToken(), currentTelegramId())),
     getActiveWarningCount: () => warningsFor(currentToken(), currentTelegramId()).length,
     isPlatformRestricted: value => warningsFor(currentToken(), currentTelegramId()).length >= 1 && isWarningRestrictedPlatform(value),
     isReferralDisabled: () => warningsFor(currentToken(), currentTelegramId()).length >= 1,
