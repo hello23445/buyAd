@@ -394,6 +394,7 @@
     document.querySelectorAll('.screen').forEach(item => { item.hidden = item !== screen; });
     screen.hidden = false;
     screen.dataset.warningLock = 'true';
+    if (typeof window.setBlockedMainMenuControls === 'function') window.setBlockedMainMenuControls(true);
     const reason = document.getElementById('blocked-reason');
     const duration = document.getElementById('blocked-duration');
     const byAdmin = document.getElementById('blocked-by-admin');
@@ -592,6 +593,7 @@
     const blockedScreen = document.getElementById('screen-blocked');
     if (blockedScreen?.dataset.warningLock === 'true') {
       delete blockedScreen.dataset.warningLock;
+      if (typeof window.setBlockedMainMenuControls === 'function') window.setBlockedMainMenuControls(false);
       if (typeof showMainMenu === 'function') showMainMenu();
     }
   }
@@ -1326,6 +1328,7 @@
     getActiveWarningCount: () => warningsFor(currentToken(), currentTelegramId()).length,
     isPlatformRestricted: value => warningsFor(currentToken(), currentTelegramId()).length >= 1 && isWarningRestrictedPlatform(value),
     isReferralDisabled: () => warningsFor(currentToken(), currentTelegramId()).length >= 1,
+    isAccessLocked: () => !!activeLock(warningsFor(currentToken(), currentTelegramId())),
     canCreateAdToday: () => warningsFor(currentToken(), currentTelegramId()).length < 2 || !dailyAdUsed(),
     warningsFor,
     issueWarning,
