@@ -2532,6 +2532,8 @@ $('nav-create').onclick = async () => {
         // Возвращаем пользователя в главное меню до показа сообщения о рекламе на проверке.
         hideAllScreens();
         show($('screen-main'));
+        // Даём главному меню плавно появиться перед открытием модального окна.
+        await new Promise(resolve => setTimeout(resolve, 260));
         openModal(
           lang === 'ru' ? 'Реклама уже находится на проверке' : 'An ad is already under review',
           lang === 'ru'
