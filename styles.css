@@ -2688,3 +2688,33 @@ body.theme-dark .ad-submit-loader__spinner {
   border-color: rgba(126, 145, 255, .2);
   border-top-color: #8294ff;
 }
+
+
+/* Clearly indicate the selected ad-footer alignment. */
+#footer-top.active,
+#footer-bottom.active {
+  background: #4f6cff !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border: 2px solid #4f6cff !important;
+  box-shadow: 0 0 0 3px rgba(79, 108, 255, .18), 0 5px 14px rgba(79, 108, 255, .22) !important;
+  font-weight: 700;
+}
+body.theme-light #footer-top.active,
+body.theme-light #footer-bottom.active {
+  background: #4059ed !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: #3049c7 !important;
+}
+body.theme-dark #footer-top.active,
+body.theme-dark #footer-bottom.active {
+  background: #4f6cff !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: #8294ff !important;
+}
+#footer-top:not(.active),
+#footer-bottom:not(.active) {
+  box-shadow: none;
+}
