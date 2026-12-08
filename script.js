@@ -2511,6 +2511,9 @@ $('nav-create').onclick = async () => {
       const data = await response.json();
 
       if (data?.hasPending === true) {
+        // Возвращаем пользователя в главное меню до показа сообщения о рекламе на проверке.
+        hideAllScreens();
+        show($('screen-main'));
         openModal(
           lang === 'ru' ? 'Реклама уже находится на проверке' : 'An ad is already under review',
           lang === 'ru'
