@@ -3289,7 +3289,7 @@ function setAdSubmitProgress(active, percent = 0, stage = '') {
   if (stageLabel) stageLabel.textContent = stage || (lang === 'ru' ? 'Обработка…' : 'Processing…');
   document.body.style.overflow = 'hidden';
 
-  // While the request is still processing, advance by exactly 1% every 10 seconds.
+  // While the request is still processing, advance by exactly 1% every 5 seconds.
   // Stop at 99%; 100% is shown only when the operation has actually completed.
   if (!adSubmitProgressInterval) {
     adSubmitProgressInterval = setInterval(() => {
