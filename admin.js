@@ -27,32 +27,6 @@ const ADMINS = [
       "issueWarnings": true,
       "removeWarnings": true
     }
-  },
-  {
-    "admin_name": "Администратор 3 уровня",
-    "admin_level": 3,
-    "admin_token": "1LJPUBXN5L9PH7S8",
-    "permissions": {
-      "reviewAds": true,
-      "viewRestricted": true,
-      "viewUserStatistics": true,
-      "banToken": true,
-      "unban": true,
-      "unbanTelegramId": true,
-      "unbanIp": false,
-      "restrictAds": true,
-      "banTelegramId": true,
-      "banIp": false,
-      "globalCreateToggle": false,
-      "manageAdmins": false,
-      "changeOwnLevelLocally": false,
-      "hideNameOnRejection": false,
-      "hideNameOnBan": false,
-      "viewOwnIp": false,
-      "kickUser": true,
-      "issueWarnings": true,
-      "removeWarnings": true
-    }
   }
 ];
 
