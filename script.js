@@ -2081,20 +2081,38 @@ function showSessionChangedModal() {
 }
 
 /* ========== THEME ========== */
+function getAutomaticTheme() {
+  // Используем локальное время устройства пользователя: светлая тема с 07:00 до 18:59.
+  const hour = new Date().getHours();
+  return hour >= 7 && hour < 19 ? 'light' : 'dark';
+}
+
 function applyTheme(theme) {
   document.body.classList.remove('theme-dark', 'theme-light');
-  if (theme === 'light') {
-    document.body.classList.add('theme-light');
-  } else if (theme === 'dark') {
-    document.body.classList.add('theme-dark');
-  } else {
-    if (window.matchMedia('(prefers-color-scheme: light)').matches) {
-      document.body.classList.add('theme-light');
-    } else {
-      document.body.classList.add('theme-dark');
-    }
+  let resolvedTheme = theme;
+  if (theme === 'auto') {
+    resolvedTheme = getAutomaticTheme();
+  } else if (theme === 'system' || !theme) {
+    resolvedTheme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+  document.body.classList.add(resolvedTheme === 'light' ? 'theme-light' : 'theme-dark');
+}
+
+// Автотема обновляется по местному времени, в том числе после возврата на вкладку/в приложение.
+let automaticThemeInterval = null;
+function syncAutomaticTheme() {
+  if ((localStorage.getItem(LS.theme) || 'system') === 'auto') {
+    applyTheme('auto');
   }
 }
+function startAutomaticThemeSync() {
+  if (automaticThemeInterval) clearInterval(automaticThemeInterval);
+  automaticThemeInterval = setInterval(syncAutomaticTheme, 60000);
+}
+startAutomaticThemeSync();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) syncAutomaticTheme();
+});
 
 /* ========== CHECK USER STATUS (локально) ========== */
 async function checkUserStatus(isAdmin) {
@@ -3285,7 +3303,7 @@ function setAdSubmitProgress(active, percent = 0, stage = '') {
       if (bar) bar.style.width = next + '%';
       if (percentLabel) percentLabel.textContent = next + '%';
       if (track) track.setAttribute('aria-valuenow', String(next));
-    }, 10000);
+    }, 5000);
   }
 }
 
