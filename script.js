@@ -5754,6 +5754,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     show($('screen-first'));
     $('lang-ru').onclick = () => firstEntry('ru');
     $('lang-en').onclick = () => firstEntry('en');
+    // Экран выбора языка уже готов, поэтому не держим поверх него
+    // общий прелоадер до завершения фоновой инициализации остальных модулей.
+    hidePreloader();
   } else {
     applyLang(lang);
     const isAdmin = ADMIN_TOKENS.includes(localStorage.getItem(LS.token));
