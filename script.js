@@ -10,7 +10,7 @@
     root: document.querySelector('.startup-progress')
   });
   window.__buyAdSetStartupProgress = value => {
-    const next = Math.max(lastPercent, Math.min(99, Math.round(Number(value) || 0)));
+    const next = Math.max(lastPercent, Math.min(100, Math.round(Number(value) || 0)));
     lastPercent = next;
     const nodes = getProgressNodes();
     if (nodes.bar) nodes.bar.style.width = next + '%';
@@ -24,17 +24,20 @@
     // Учитываем только реальные завершённые браузером запросы. Процент
     // ограничен 90%, пока браузер не подтвердит событие window.load.
     const completed = resources.filter(item => item.responseEnd > 0).length;
-    const discovered = Math.max(completed, resources.length);
-    const ratio = discovered ? completed / discovered : 0;
+    const resourceElements = document.querySelectorAll(
+      'script[src], link[rel="stylesheet"][href], img[src], iframe[src], video[src], audio[src], source[src]'
+    ).length;
+    // Сравниваем завершённые запросы с ресурсами, уже обнаруженными в DOM.
+    // 100% зарезервированы для window.load и завершения инициализации приложения.
+    const discovered = Math.max(completed, resourceElements);
+    const ratio = discovered ? Math.min(1, completed / discovered) : 0;
     window.__buyAdSetStartupProgress(Math.min(90, Math.floor(ratio * 90)));
   };
   try {
     const observer = new PerformanceObserver(updateResourceProgress);
     observer.observe({ type: 'resource', buffered: true });
   } catch (_) {}
-  document.addEventListener('readystatechange', () => {
-    if (document.readyState === 'interactive') window.__buyAdSetStartupProgress(90);
-  });
+  updateResourceProgress();
   window.addEventListener('load', () => {
     window.__buyAdDocumentLoaded = true;
     window.__buyAdSetStartupProgress(92);
