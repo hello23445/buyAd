@@ -1,3 +1,47 @@
+/* ========== STARTUP LOADING PROGRESS ========== */
+(function installBuyAdStartupProgress() {
+  window.__buyAdStartupProgressActive = true;
+  window.__buyAdDocumentLoaded = document.readyState === 'complete';
+  window.__buyAdAppInitialized = false;
+  let lastPercent = 0;
+  const getProgressNodes = () => ({
+    bar: document.getElementById('startup-progress-bar'),
+    percent: document.getElementById('startup-progress-percent'),
+    root: document.querySelector('.startup-progress')
+  });
+  window.__buyAdSetStartupProgress = value => {
+    const next = Math.max(lastPercent, Math.min(99, Math.round(Number(value) || 0)));
+    lastPercent = next;
+    const nodes = getProgressNodes();
+    if (nodes.bar) nodes.bar.style.width = next + '%';
+    if (nodes.percent) nodes.percent.textContent = next + '%';
+    if (nodes.root) nodes.root.setAttribute('aria-valuenow', String(next));
+  };
+  const updateResourceProgress = () => {
+    if (!window.__buyAdStartupProgressActive || window.__buyAdDocumentLoaded) return;
+    let resources = [];
+    try { resources = performance.getEntriesByType('resource'); } catch (_) {}
+    // Учитываем только реальные завершённые браузером запросы. Процент
+    // ограничен 90%, пока браузер не подтвердит событие window.load.
+    const completed = resources.filter(item => item.responseEnd > 0).length;
+    const discovered = Math.max(completed, resources.length);
+    const ratio = discovered ? completed / discovered : 0;
+    window.__buyAdSetStartupProgress(Math.min(90, Math.floor(ratio * 90)));
+  };
+  try {
+    const observer = new PerformanceObserver(updateResourceProgress);
+    observer.observe({ type: 'resource', buffered: true });
+  } catch (_) {}
+  document.addEventListener('readystatechange', () => {
+    if (document.readyState === 'interactive') window.__buyAdSetStartupProgress(90);
+  });
+  window.addEventListener('load', () => {
+    window.__buyAdDocumentLoaded = true;
+    window.__buyAdSetStartupProgress(92);
+  }, { once: true });
+  if (window.__buyAdDocumentLoaded) window.__buyAdSetStartupProgress(92);
+})();
+
 function buyAdUiText(ru, en) { return (localStorage.getItem('lang') || 'ru') === 'ru' ? ru : en; }
 function buyAdUiTranslate(message) {
   if (message == null) return message;
@@ -205,11 +249,21 @@ function showPreloader() {
   $('nav-crystals').disabled = true;
   $('nav-crystals').style.pointerEvents = 'none';
 }
-function hidePreloader() { 
+function hidePreloader() {
+  // При первом входе ждём и полной загрузки документа, и завершения
+  // обязательной инициализации приложения. Остальные вызовы работают как раньше.
+  if (window.__buyAdStartupProgressActive &&
+      !(window.__buyAdDocumentLoaded && window.__buyAdAppInitialized)) {
+    return;
+  }
+  if (window.__buyAdStartupProgressActive) {
+    window.__buyAdStartupProgressActive = false;
+    window.__buyAdSetStartupProgress?.(100);
+  }
   hide($('preloader'));
-  document.body.classList.remove('preloader-scroll-locked'); window.scrollTo(0, Number(window.__buyAdPreloaderScrollY || 0)); 
+  document.body.classList.remove('preloader-scroll-locked');
+  window.scrollTo(0, Number(window.__buyAdPreloaderScrollY || 0));
   refreshBackButton();
-  // Включаем кнопку кристаллов после загрузки
   const crystalsBlocked = $('nav-crystals')?.dataset.blockedAccessDisabled === 'true';
   $('nav-crystals').disabled = !!crystalsBlocked;
   $('nav-crystals').style.pointerEvents = crystalsBlocked ? 'none' : '';
@@ -5814,6 +5868,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.error('Application startup error:', startupError);
   } finally {
     clearTimeout(startupPreloaderWatchdog);
+    window.__buyAdAppInitialized = true;
+    window.__buyAdSetStartupProgress?.(99);
     hidePreloader();
   }
 });
