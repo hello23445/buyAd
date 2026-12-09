@@ -17,21 +17,24 @@
     if (nodes.percent) nodes.percent.textContent = next + '%';
     if (nodes.root) nodes.root.setAttribute('aria-valuenow', String(next));
   };
+  // Считаем только заранее известные обязательные файлы страницы.
+  // Ресурс засчитывается после того, как браузер завершил его загрузку.
+  const requiredResources = Array.from(
+    document.querySelectorAll('script[src], link[rel="stylesheet"]')
+  ).map(element => element.src || element.href).filter(Boolean);
   const updateResourceProgress = () => {
     if (!window.__buyAdStartupProgressActive || window.__buyAdDocumentLoaded) return;
-    let resources = [];
-    try { resources = performance.getEntriesByType('resource'); } catch (_) {}
-    // Учитываем только реальные завершённые браузером запросы. Процент
-    // ограничен 90%, пока браузер не подтвердит событие window.load.
-    const completed = resources.filter(item => item.responseEnd > 0).length;
-    const resourceElements = document.querySelectorAll(
-      'script[src], link[rel="stylesheet"][href], img[src], iframe[src], video[src], audio[src], source[src]'
-    ).length;
-    // Сравниваем завершённые запросы с ресурсами, уже обнаруженными в DOM.
-    // 100% зарезервированы для window.load и завершения инициализации приложения.
-    const discovered = Math.max(completed, resourceElements);
-    const ratio = discovered ? Math.min(1, completed / discovered) : 0;
-    window.__buyAdSetStartupProgress(Math.min(90, Math.floor(ratio * 90)));
+    let entries = [];
+    try { entries = performance.getEntriesByType('resource'); } catch (_) {}
+    const completedUrls = new Set(
+      entries.filter(entry => entry.responseEnd > 0).map(entry => entry.name)
+    );
+    const total = requiredResources.length;
+    const completed = requiredResources.filter(url => completedUrls.has(url)).length;
+    const ratio = total ? completed / total : 0;
+    // 0–88% — завершение загрузки обязательных CSS/JS-файлов.
+    // Остальные этапы подтверждаются событиями браузера и запуском приложения.
+    window.__buyAdSetStartupProgress(Math.min(88, Math.floor(ratio * 88)));
   };
   try {
     const observer = new PerformanceObserver(updateResourceProgress);
