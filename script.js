@@ -5776,9 +5776,31 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Run the IP check and the private admin configuration request in parallel.
   // The admin configuration remains part of the mandatory access gate below:
   // the main menu must not open before runtime restrictions are applied.
-  const ipCheckTask = startupWait(isIpBlocked(), 2500, false);
-  const adminConfigTask = startupWait(pollAdmin2Config(), 4000, undefined);
-  [currentUserIpBlocked] = await Promise.all([ipCheckTask, adminConfigTask]);
+  const preflight = window.__buyAdPreflight;
+  const preflightIsValid = !!preflight &&
+    preflight.version === 1 &&
+    Number(preflight.expiresAt || 0) > Date.now() &&
+    String(preflight.token || '') === String(localStorage.getItem(LS.token) || '') &&
+    String(preflight.telegramId || '') === String(tg?.initDataUnsafe?.user?.id || '') &&
+    preflight.configLoaded === true &&
+    preflight.runtimeAdmin2Config &&
+    typeof preflight.runtimeAdmin2Config === 'object';
+
+  if (preflightIsValid) {
+    // index.html already completed the ordered preflight. Reuse its authenticated
+    // config/IP result instead of repeating the same network requests.
+    runtimeAdmin2Config = preflight.runtimeAdmin2Config;
+    runtimeAdmin2ConfigLoaded = true;
+    runtimeIsMainAdmin = preflight.isMainAdmin === true;
+    cachedClientIpValue = String(preflight.ip || '');
+    cachedClientIpAt = Date.now();
+    cachedClientIp = String(preflight.ip || '');
+    currentUserIpBlocked = preflight.isIpBlocked === true;
+  } else {
+    const ipCheckTask = startupWait(isIpBlocked(), 2500, false);
+    const adminConfigTask = startupWait(pollAdmin2Config(), 4000, undefined);
+    [currentUserIpBlocked] = await Promise.all([ipCheckTask, adminConfigTask]);
+  }
 
   // Не продолжаем запуск приложения, если пользователь заблокирован по IP или Telegram ID.
   // loadAdmin2Config() уже загрузил конфигурацию и применил блокировки.
