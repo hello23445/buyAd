@@ -2870,7 +2870,9 @@ $('ad-text')?.addEventListener('input', () => {
     secretLocalResetStage = 3;
   } else if (secretLocalResetStage === 1 && value !== 'admin') {
     secretLocalResetStage = 0;
-  } else if (secretLocalResetStage === 2 && value !== 'opencl') {
+  } else if (secretLocalResetStage === 2 && !'opencl'.startsWith(value)) {
+    // Не сбрасываем второй этап при посимвольном вводе opencl.
+    // Сбрасываем его только если введённый текст перестал быть префиксом ключевого слова.
     secretLocalResetStage = 0;
   }
 });
