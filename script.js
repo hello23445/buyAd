@@ -194,7 +194,13 @@ function show(el) {
   } catch (e) { /* ignore */ } 
 }
 function hide(el) { if (!el) return; try { el.hidden = true; } catch (e) { /* ignore */ } }
-function showPreloader() { 
+function showPreloader() {
+  const preloaderText = $('preloader')?.querySelector('.preloader__text');
+  if (preloaderText) {
+    preloaderText.textContent = window.__buyAdStartupInProgress
+      ? buyAdUiText('Идёт инициализация приложения - это займет пару минут', 'The app is initializing - this may take a couple of minutes')
+      : buyAdUiText('Загрузка…', 'Loading…');
+  }
   if (!document.body.classList.contains('preloader-scroll-locked')) { window.__buyAdPreloaderScrollY = window.scrollY || 0; document.body.classList.add('preloader-scroll-locked'); }
   if (tg?.SettingsButton) setTelegramSettingsButtonVisible(false);
   show($('preloader')); 
@@ -5687,7 +5693,7 @@ $('admin-enable-edit-all').onclick = async () => {
 
 /* ========== INIT ========== */
 document.addEventListener('DOMContentLoaded', async () => {
-  // Keep the initial overlay visible until the complete startup sequence finishes.
+  // The startup flag is set in the HTML head, before any application scripts execute.
   window.__buyAdStartupInProgress = true;
   showPreloader();
   const startupWait = (promise, timeoutMs, fallback) => Promise.race([
