@@ -5595,6 +5595,22 @@ $('admin-open-app').onclick = async () => {
   }
 };
 
+$('admin-clear-local-storage').onclick = async () => {
+  if (!await confirmAdminMenuAction(
+    'Стереть все данные?',
+    'Будут удалены все данные buyAd, сохранённые в localStorage этого браузера, включая токен администратора, настройки и локальные данные. После очистки приложение перезагрузится. Это действие нельзя отменить.',
+    'Стереть данные',
+    true
+  )) return;
+
+  try {
+    localStorage.clear();
+    location.reload();
+  } catch (e) {
+    alert('Не удалось очистить локальные данные: ' + (e.message || e));
+  }
+};
+
 $('admin-disable-gas').onclick = async () => {
   if (!await confirmAdminMenuAction('Отключить GAS?', 'Подтвердите отключение GAS для приложения.', 'Отключить', true)) return;
   try {
