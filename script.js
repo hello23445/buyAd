@@ -1487,7 +1487,9 @@ function findCreateRestrictionEntry() {
     const type = inferCreateRestrictionType(entry);
     if (type === 'token') return !!token && value === token;
     if (type === 'telegramId') return !!telegramId && value === telegramId;
-    if (type === 'ip') return savedIPs.has(value.toLowerCase());
+    // Администратор 5-го уровня может выдать IP-бан, совпадающий с его
+    // собственным адресом, но это ограничение не должно затрагивать его аккаунт.
+    if (type === 'ip') return !runtimeIsMainAdmin && savedIPs.has(value.toLowerCase());
     return false;
   }) || null;
 }
