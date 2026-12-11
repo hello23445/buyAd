@@ -354,7 +354,7 @@
     // screen before the main menu and without waiting for the full config call.
     const restrictionAdminLevel = Number(restrictionResponse?.admin?.admin_level || 0);
     const confirmedIpBan = restrictionAdminLevel >= 5 ? false : banByIp;
-    const confirmedBan = banByToken || banByTelegram || confirmedIpBan || userStatusBlocked;
+    const confirmedBan = banByToken || banByTelegram || confirmedIpBan;
     if (restrictionResponse?.ok === true && confirmedBan) {
       const blockedConfig = {
         BanForever: normalizeList(restrictionData.BanForever),
