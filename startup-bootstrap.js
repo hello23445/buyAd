@@ -349,6 +349,58 @@
       return ipCandidates.has(value) || (!!explicit && ipCandidates.has(explicit));
     });
 
+    // If the authenticated restriction check has already confirmed a ban,
+    // go straight to index2.html. Its startup gate will render the blocked
+    // screen before the main menu and without waiting for the full config call.
+    const restrictionAdminLevel = Number(restrictionResponse?.admin?.admin_level || 0);
+    const confirmedIpBan = restrictionAdminLevel >= 5 ? false : banByIp;
+    const confirmedBan = banByToken || banByTelegram || confirmedIpBan || userStatusBlocked;
+    if (restrictionResponse?.ok === true && confirmedBan) {
+      const blockedConfig = {
+        BanForever: normalizeList(restrictionData.BanForever),
+        BlockCreateAds: normalizeList(restrictionData.BlockCreateAds),
+        BlockedUsersTelegramID: normalizeList(restrictionData.BlockedUsersTelegramID),
+        BlockedUsersIPadresses: normalizeList(restrictionData.BlockedUsersIPadresses),
+        CloseApp: parsePublicValue(publicConfigText, 'CloseApp'),
+        GASESES: parsePublicValue(publicConfigText, 'GASESES'),
+        Purchases2: parsePublicValue(publicConfigText, 'Purchases2'),
+        disableCreateAds2: parsePublicValue(publicConfigText, 'disableCreateAds2'),
+        disableEditingAds: parsePublicValue(publicConfigText, 'disableEditingAds'),
+        UserWarnings: normalizeList(restrictionData.UserWarnings),
+        UserLogs: []
+      };
+      const blockedPreflight = {
+        version: 1,
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 45000,
+        telegramId,
+        token,
+        ip,
+        isIpBlocked: confirmedIpBan,
+        isTokenBlocked: banByToken,
+        isTelegramBlocked: banByTelegram,
+        userStatusBlocked,
+        appClosed: false,
+        isMainAdmin: restrictionAdminLevel >= 5,
+        configLoaded: true,
+        runtimeAdmin2Config: blockedConfig,
+        localSettings,
+        userSettings
+      };
+      try { sessionStorage.setItem(PRELOAD_KEY, JSON.stringify(blockedPreflight)); } catch (_) {}
+      log('A user restriction was confirmed; opening index2.html directly to show the blocked screen.', {
+        token: banByToken,
+        telegram: banByTelegram,
+        ip: confirmedIpBan,
+        local: userStatusBlocked
+      });
+      const blockedNext = new URL('./index2.html', location.href);
+      blockedNext.search = location.search;
+      blockedNext.hash = location.hash;
+      location.replace(blockedNext.toString());
+      return;
+    }
+
     // 8. Fetch the full private configuration and merge its latest restrictions.
     text(window.__buyAdStartupMessages.config);
     let adminResponse = null;
