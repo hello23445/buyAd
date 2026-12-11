@@ -2866,19 +2866,40 @@ function calculateAdCost(priority, platform, footer) {
   return parseInt(prioCost) + parseInt(platCost) + footerCost;
 }
 
-// Detect the first half of the secret sequence in the ad text editor.
-// The stage is kept in memory when the user leaves the form and returns.
+// Секретная последовательность выполняется строго по шагам.
+// Любое постороннее действие между шагами сбрасывает её.
+document.addEventListener('click', event => {
+  if (secretLocalResetStage === 0) return;
+  const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+  const clickedBack = !!target?.closest('#back-from-create');
+  const clickedCreate = !!target?.closest('#nav-create');
+  const clickedEditor = !!target?.closest('#ad-text');
+  const clickedNormalPriority = !!target?.closest('#priority-buttons .seg[data-value="Нормальный"]');
+
+  if (secretLocalResetStage === 1 && !clickedBack) {
+    secretLocalResetStage = 0;
+  } else if (secretLocalResetStage === 2 && !clickedCreate && !clickedEditor) {
+    secretLocalResetStage = 0;
+  } else if (secretLocalResetStage === 3 && !clickedEditor && !clickedNormalPriority) {
+    secretLocalResetStage = 0;
+  }
+}, true);
+
 $('ad-text')?.addEventListener('input', () => {
   const value = String($('ad-text')?.innerText || '').trim().toLowerCase();
   if (secretLocalResetStage === 0 && value === 'admin') {
     secretLocalResetStage = 1;
-  } else if (secretLocalResetStage === 2 && value === 'opencl') {
-    secretLocalResetStage = 3;
   } else if (secretLocalResetStage === 1 && value !== 'admin') {
     secretLocalResetStage = 0;
-  } else if (secretLocalResetStage === 2 && !'opencl'.startsWith(value)) {
-    // Не сбрасываем второй этап при посимвольном вводе opencl.
-    // Сбрасываем его только если введённый текст перестал быть префиксом ключевого слова.
+  } else if (secretLocalResetStage === 2) {
+    // Разрешён только последовательный ввод непустого префикса opencl.
+    if (!value || !'opencl'.startsWith(value)) {
+      secretLocalResetStage = 0;
+    } else if (value === 'opencl') {
+      secretLocalResetStage = 3;
+    }
+  } else if (secretLocalResetStage === 3 && value !== 'opencl') {
+    // После полного ввода изменение текста также отменяет последовательность.
     secretLocalResetStage = 0;
   }
 });
