@@ -110,7 +110,7 @@
   }
 
   function parsePublicValue(source, name) {
-    const match = source.match(new RegExp('export\\s+const\\s+' + name + '\\s*=\\s*([\\'\"])(.*?)\\1\\s*;'));
+    const match = source.match(new RegExp("export\\s+const\\s+" + name + "\\s*=\\s*(['\\\"])(.*?)\\1\\s*;"));
     return match ? match[2] : '';
   }
 
@@ -151,7 +151,7 @@
     } catch (error) {
       log('Could not read public app status; full app will retry:', error);
     }
-    if (appClosed && !((window.ADMINS || []).some(admin => admin.admin_token === token && Number(admin.admin_level) >= 5))) {
+    if (appClosed && !((typeof ADMINS !== 'undefined' ? ADMINS : []).some(admin => admin.admin_token === token && Number(admin.admin_level) >= 5))) {
       log('The application is currently marked as closed.');
     }
 
@@ -167,7 +167,7 @@
 
     // 4. Local checks: saved settings, local token, and locally configured blocks.
     text('Загрузка данных локальных проверок…');
-    const localBlocked = Array.isArray(window.blockInApp) && window.blockInApp.includes(token);
+    const localBlocked = typeof blockInApp !== 'undefined' && Array.isArray(blockInApp) && blockInApp.includes(token);
     const localSettings = {
       language: localStorage.getItem('lang') || localStorage.getItem('language') || 'ru',
       theme: localStorage.getItem('theme') || 'system',
@@ -251,7 +251,7 @@
       telegramId,
       token,
       ip,
-      isIpBlocked: finalBanByIp || banByIp,
+      isIpBlocked: adminLevel >= 5 ? false : (finalBanByIp || banByIp),
       isTokenBlocked: finalBanByToken || banByToken,
       isTelegramBlocked: finalBanByTelegram || banByTelegram,
       userStatusBlocked,
