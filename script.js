@@ -198,7 +198,7 @@ function showPreloader() {
   const preloaderText = $('preloader')?.querySelector('.preloader__text');
   if (preloaderText) {
     preloaderText.textContent = window.__buyAdStartupInProgress
-      ? buyAdUiText('Идёт инициализация приложения - это займет пару минут', 'The app is initializing - this may take a couple of minutes')
+      ? buyAdUiText('Идёт инициализация приложения - это займет пару минут…', 'The app is initializing - this may take a couple of minutes')
       : buyAdUiText('Загрузка…', 'Loading…');
   }
   if (!document.body.classList.contains('preloader-scroll-locked')) { window.__buyAdPreloaderScrollY = window.scrollY || 0; document.body.classList.add('preloader-scroll-locked'); }
