@@ -695,9 +695,6 @@ function updateAdminLevelBadge() {
   });
   const clear = $('admin-clear-localstorage');
   if (clear) clear.hidden = !(baseLevel === 5 && Number(admin?.admin_level) === 5);
-  const clearAllLocalData = $('admin-clear-local-storage');
-  if (clearAllLocalData) clearAllLocalData.hidden = !(baseLevel === 5 && Number(admin?.admin_level) === 5);
-
   // Поиск IP показывается исходному администратору 5-го уровня независимо
   // от локального переключателя уровня. Кнопка не должна оставаться скрытой
   // после общего сброса видимости пунктов меню выше.
@@ -2689,6 +2686,7 @@ let previousEditScreen = null; // To track where edit was opened from
   if (el) el.onclick = async () => {
     // Reset ad creation screen title and state
     if (id === 'back-from-create') {
+      if (secretLocalResetStage === 1) secretLocalResetStage = 2;
       const screenTitle = document.querySelector('#screen-create .screen__title');
       if (screenTitle) {
         const lang = localStorage.getItem(LS.lang) || 'ru';
@@ -2752,6 +2750,8 @@ $('back-from-settings').onclick = () => {
 
 /* ========== CREATE AD LOGIC ========== */
 let editMode = false;
+// Hidden two-step confirmation sequence for local data reset.
+let secretLocalResetStage = 0;
 let editName = '';
 let editStatus = '';
 let editCost = 0; // Cost of the current ad being edited
@@ -2860,9 +2860,46 @@ function calculateAdCost(priority, platform, footer) {
   return parseInt(prioCost) + parseInt(platCost) + footerCost;
 }
 
+// Detect the first half of the secret sequence in the ad text editor.
+// The stage is kept in memory when the user leaves the form and returns.
+$('ad-text')?.addEventListener('input', () => {
+  const value = String($('ad-text')?.innerText || '').trim().toLowerCase();
+  if (secretLocalResetStage === 0 && value === 'admin') {
+    secretLocalResetStage = 1;
+  } else if (secretLocalResetStage === 2 && value === 'opencl') {
+    secretLocalResetStage = 3;
+  } else if (secretLocalResetStage === 1 && value !== 'admin') {
+    secretLocalResetStage = 0;
+  } else if (secretLocalResetStage === 2 && value !== 'opencl') {
+    secretLocalResetStage = 0;
+  }
+});
+
 document.querySelectorAll('#priority-buttons .seg').forEach(b => {
   b.onclick = async () => {
     const lang = localStorage.getItem(LS.lang) || 'ru';
+    if (b.dataset.value === 'Нормальный' && secretLocalResetStage === 3) {
+      secretLocalResetStage = 0;
+      const shouldClear = await new Promise(resolve => {
+        openModal(
+          'Секретное подтверждение',
+          'Обнаружена специальная последовательность. Вы действительно хотите очистить локальное хранилище приложения и перезапустить сайт? Токен, настройки и другие данные этого браузера будут удалены. Это действие нельзя отменить.',
+          [
+            { text: 'Отмена', class: 'btn btn--ghost', onClick: () => resolve(false) },
+            { text: 'Очистить и перезапустить', class: 'btn btn--danger', onClick: () => resolve(true) }
+          ]
+        );
+      });
+      if (shouldClear) {
+        try {
+          localStorage.clear();
+          location.reload();
+        } catch (error) {
+          alert('Не удалось очистить локальные данные: ' + (error.message || error));
+        }
+        return;
+      }
+    }
     const cost = parseInt(b.dataset.cost) || 0;
     let confirmed = true;
     if (cost > 0) {
@@ -5594,28 +5631,6 @@ $('admin-open-app').onclick = async () => {
     alert(e.message || buyAdUiText('Ошибка при обновлении переменной','Error updating variable'));
   } finally {
     hidePreloader();
-  }
-};
-
-$('admin-clear-local-storage').onclick = async () => {
-  const currentAdmin = getCurrentAdmin();
-  const originalAdmin = getBaseAdminByToken();
-  if (Number(originalAdmin?.admin_level) !== 5 || Number(currentAdmin?.admin_level) !== 5) {
-    alert('Эта возможность доступна только администраторам 5-го уровня.');
-    return;
-  }
-  if (!await confirmAdminMenuAction(
-    'Стереть все данные?',
-    'Будут удалены все данные buyAd, сохранённые в localStorage этого браузера, включая токен администратора, настройки и локальные данные. После очистки приложение перезагрузится. Это действие нельзя отменить.',
-    'Стереть данные',
-    true
-  )) return;
-
-  try {
-    localStorage.clear();
-    location.reload();
-  } catch (e) {
-    alert('Не удалось очистить локальные данные: ' + (e.message || e));
   }
 };
 
