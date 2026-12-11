@@ -256,11 +256,33 @@
 
       const message = document.createElement('p');
       message.textContent = language === 'en'
-        ? 'The application is temporarily unavailable.'
-        : 'Приложение временно недоступно.';
-      Object.assign(message.style, { margin: '0', fontSize: '15px', lineHeight: '1.5', opacity: '.9' });
+        ? 'A technical break is currently in progress in the application.'
+        : 'На данный момент проводится технический перерыв в приложении.';
+      Object.assign(message.style, { margin: '0 0 10px', fontSize: '15px', lineHeight: '1.5', opacity: '.9' });
 
-      dialog.append(title, message);
+      const unavailable = document.createElement('p');
+      unavailable.textContent = language === 'en'
+        ? 'The application is temporarily unavailable.'
+        : 'Приложение временно недоступно';
+      Object.assign(unavailable.style, { margin: '0 0 10px', fontSize: '15px', lineHeight: '1.5', opacity: '.9' });
+
+      const news = document.createElement('p');
+      news.textContent = '@NickNaymes2Bot – ' + (language === 'en' ? 'Bot news' : 'Новости бота');
+      Object.assign(news.style, { margin: '0 0 18px', fontSize: '14px', lineHeight: '1.5', fontWeight: '600' });
+
+      const newsButton = document.createElement('a');
+      newsButton.href = 'https://t.me/NickNaymes2Bot';
+      newsButton.target = '_blank';
+      newsButton.rel = 'noopener noreferrer';
+      newsButton.textContent = language === 'en' ? 'Open news' : 'Открыть новости';
+      Object.assign(newsButton.style, {
+        display: 'block', width: '100%', boxSizing: 'border-box',
+        padding: '13px 18px', borderRadius: '12px',
+        background: '#3987f6', color: '#ffffff',
+        textDecoration: 'none', fontSize: '15px', fontWeight: '700'
+      });
+
+      dialog.append(title, message, unavailable, news, newsButton);
       overlay.appendChild(dialog);
       document.body.appendChild(overlay);
       document.body.style.overflow = 'hidden';
