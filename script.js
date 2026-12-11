@@ -1406,7 +1406,9 @@ function isPaymentsDisabled() {
 }
 
 function isEditingDisabledGlobally() {
-  return isRuntimeValue('disableEditingAds', 'disabled', '') || isTokenCreateBlocked();
+  return isRuntimeValue('disableEditingAds', 'disabled', '') ||
+    isTokenCreateBlocked() ||
+    (!runtimeIsMainAdmin && !!currentUserIpBlocked);
 }
 
 function punishmentEntryValue(entry) {
@@ -1490,7 +1492,9 @@ function findCreateRestrictionEntry() {
   }) || null;
 }
 function isTokenCreateBlocked() {
-  return !!findCreateRestrictionEntry();
+  // IP restrictions must also apply to ad-creation and editing checks,
+  // not only to the full-account blocking screen.
+  return !!findCreateRestrictionEntry() || (!runtimeIsMainAdmin && !!currentUserIpBlocked);
 }
 
 function isTokenFullyBlocked() {
@@ -1499,7 +1503,9 @@ function isTokenFullyBlocked() {
 }
 
 function isCreateAdsDisabledGlobally() {
-  return isRuntimeValue('disableCreateAds2', 'disabled', disableCreateAds) || isTokenCreateBlocked();
+  return isRuntimeValue('disableCreateAds2', 'disabled', disableCreateAds) ||
+    isTokenCreateBlocked() ||
+    (!runtimeIsMainAdmin && !!currentUserIpBlocked);
 }
 
 function isTelegramIdBlocked() {
