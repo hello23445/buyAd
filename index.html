@@ -36,6 +36,13 @@
   #preloader.preloader[hidden] { display: none !important; }
   #preloader .preloader__card { max-width: 320px; text-align: center; }
   #preloader .preloader__text { line-height: 1.5; text-align: center; }
+  #preloader .spinner {
+    width: 42px; height: 42px; margin: 0 auto 16px;
+    border: 4px solid rgba(255,255,255,.15);
+    border-top-color: #4f6cff; border-radius: 50%;
+    animation: buyad-startup-spin 1s linear infinite;
+  }
+  @keyframes buyad-startup-spin { to { transform: rotate(360deg); } }
 </style>
   <link rel="preload" href="styles.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="styles.css"></noscript>
@@ -55,10 +62,10 @@
 
 <body>
   <!-- PRELOADER (показывать до полной загрузки + при сохранении рекламы) -->
-  <div id="preloader" class="preloader" aria-hidden="false">
-    <div class="preloader__card">
-      <div class="spinner" aria-label="Loading"></div>
-      <div class="preloader__text">Идёт инициализация приложения - это займет пару минут</div>
+  <div id="preloader" class="preloader" aria-hidden="false" style="position:fixed;inset:0;z-index:2147483647;display:flex;visibility:visible;opacity:1;align-items:center;justify-content:center;box-sizing:border-box;padding:24px;background:#0b1220;color:#cbd3ff;">
+    <div class="preloader__card" style="max-width:320px;text-align:center;">
+      <div class="spinner" aria-label="Loading" style="width:42px;height:42px;margin:0 auto 16px;border:4px solid rgba(255,255,255,.15);border-top-color:#4f6cff;border-radius:50%;animation:buyad-startup-spin 1s linear infinite;"></div>
+      <div class="preloader__text" style="line-height:1.5;text-align:center;">Идёт инициализация приложения - это займет пару минут…</div>
     </div>
   </div>
 
