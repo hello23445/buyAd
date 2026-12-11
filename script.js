@@ -594,7 +594,13 @@ function adminGuard(action, targetValue = '') {
   }
   if (action === 'banIp') {
     const ownIps = typeof getSavedUserAPIs === 'function' ? getSavedUserAPIs() : [];
-    if (ownIps.includes(String(targetValue || '').trim())) return deny(lang === 'ru' ? 'Нельзя заблокировать собственный IP-адрес.' : 'You cannot block your own IP address.');
+    const normalizedTargetIp = String(targetValue || '').trim().toLowerCase();
+    const isOwnIp = ownIps.some(ip => String(ip || '').trim().toLowerCase() === normalizedTargetIp);
+    // Главный администратор 5-го уровня может добавить собственный IP в список.
+    // runtimeIsMainAdmin исключает его аккаунт из применения этого IP-бана.
+    if (isOwnIp && Number(admin.admin_level) < 5) {
+      return deny(lang === 'ru' ? 'Нельзя заблокировать собственный IP-адрес.' : 'You cannot block your own IP address.');
+    }
   }
   if (targetAdmin && ['banToken','unbanToken','restrictAds','unrestrictAds','banTelegramId','unbanTelegramId'].includes(action)) {
     const originalAction = action;
