@@ -118,11 +118,75 @@
     return Array.isArray(value) ? value : [];
   }
 
+  // Apply saved appearance and language before requesting the global app status.
+  function applySavedUserSettings() {
+    const language = String(localStorage.getItem('lang') || localStorage.getItem('language') || 'ru').toLowerCase();
+    const savedTheme = String(localStorage.getItem('theme') || 'system').toLowerCase();
+    const hour = new Date().getHours();
+    let theme = savedTheme;
+
+    if (theme === 'auto') theme = hour >= 7 && hour < 19 ? 'light' : 'dark';
+    else if (theme === 'system' || !theme) {
+      theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+        ? 'light' : 'dark';
+    }
+    if (theme !== 'light') theme = 'dark';
+
+    document.documentElement.lang = language === 'en' ? 'en' : 'ru';
+    document.documentElement.style.colorScheme = theme;
+    document.body.classList.remove('theme-light', 'theme-dark');
+    document.body.classList.add(theme);
+
+    const isLight = theme === 'light';
+    const background = isLight ? '#ffffff' : '#0b1220';
+    const foreground = isLight ? '#121212' : '#e6e9f0';
+    const muted = isLight ? '#333333' : '#cbd3ff';
+    document.body.style.background = background;
+    document.body.style.color = foreground;
+
+    const preloader = document.querySelector('.preloader');
+    if (preloader) {
+      preloader.style.background = background;
+      preloader.style.color = muted;
+    }
+    const spinner = document.querySelector('.spinner');
+    if (spinner) {
+      spinner.style.borderColor = isLight ? 'rgba(0,0,0,.15)' : 'rgba(255,255,255,.15)';
+      spinner.style.borderTopColor = '#4f6cff';
+    }
+    const label = $('preloader-text');
+    if (label) label.style.color = muted;
+
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', background);
+
+    const messages = language === 'en' ? {
+      init: 'Initializing…',
+      referral: 'Loading referral system data',
+      local: 'Loading local check data…',
+      status: 'Checking status…',
+      data: 'Loading data…',
+      continuation: 'Continuing data loading…',
+      config: 'Loading configuration…'
+    } : {
+      init: 'Инициализация…',
+      referral: 'Загрузка данных реферальной системы',
+      local: 'Загрузка данных локальных проверок…',
+      status: 'Проверка статуса…',
+      data: 'Загрузка данных…',
+      continuation: 'Продолжение загрузки данных…',
+      config: 'Загрузка конфигурации…'
+    };
+    window.__buyAdStartupMessages = messages;
+    return { language, theme: savedTheme, resolvedTheme: theme };
+  }
+
   async function run() {
     const tg = window.Telegram?.WebApp;
     try { tg?.ready?.(); tg?.expand?.(); } catch (_) {}
 
-    text('Инициализация…');
+    const userSettings = applySavedUserSettings();
+    text(window.__buyAdStartupMessages.init);
     await sleep(80);
 
     // Keep the app's persistent identity stable across the bootstrap/full-app page transition.
@@ -156,7 +220,7 @@
     }
 
     // 3. Process Telegram startapp referral registration before the Users row is initialized.
-    text('Загрузка данных реферальной системы');
+    text(window.__buyAdStartupMessages.referral);
     try {
       if (typeof window.BuyAdReferralBootstrap === 'function') {
         await window.BuyAdReferralBootstrap();
@@ -166,7 +230,7 @@
     }
 
     // 4. Local checks: saved settings, local token, and locally configured blocks.
-    text('Загрузка данных локальных проверок…');
+    text(window.__buyAdStartupMessages.local);
     const localBlocked = typeof blockInApp !== 'undefined' && Array.isArray(blockInApp) && blockInApp.includes(token);
     const localSettings = {
       language: localStorage.getItem('lang') || localStorage.getItem('language') || 'ru',
@@ -176,16 +240,16 @@
     await sleep(30);
 
     // 5. User status check (local account-level block).
-    text('Проверка статуса…');
+    text(window.__buyAdStartupMessages.status);
     const userStatusBlocked = localBlocked;
     await sleep(30);
 
     // 6. Resolve the public IP.
-    text('Загрузка данных…');
+    text(window.__buyAdStartupMessages.data);
     const ip = await getPublicIp();
 
     // 7. Check the token, Telegram ID and IP against the authenticated restriction endpoint.
-    text('Продолжение загрузки данных…');
+    text(window.__buyAdStartupMessages.continuation);
     let restrictionResponse = null;
     try {
       restrictionResponse = await jsonpPrivateCall('getMyRestrictions', {
@@ -209,7 +273,7 @@
     });
 
     // 8. Fetch the full private configuration and merge its latest restrictions.
-    text('Загрузка конфигурации…');
+    text(window.__buyAdStartupMessages.config);
     let adminResponse = null;
     try {
       adminResponse = await jsonpPrivateCall('getAdminData', {
@@ -259,7 +323,8 @@
       isMainAdmin: adminLevel >= 5,
       configLoaded: publicConfigLoaded && (adminResponse?.ok === true || restrictionResponse?.ok === true),
       runtimeAdmin2Config: mergedConfig,
-      localSettings
+      localSettings,
+      userSettings
     };
     try { sessionStorage.setItem(PRELOAD_KEY, JSON.stringify(preflight)); } catch (_) {}
     log('Preflight finished', {
