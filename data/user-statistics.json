@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-11T21:59:47.141Z",
+  "updatedAt": "2026-12-11T22:00:52.731Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -13,7 +13,21 @@
       "registeredAt": "2026-12-04T13:54:45.875Z",
       "lastLoginAt": "2026-12-11T21:58:46.298Z",
       "loginCount": 566,
-      "punishments": [],
+      "punishments": [
+        {
+          "id": "ads_restriction:6434781065:1797026452731",
+          "kind": "ads_restriction",
+          "identifier": "6434781065",
+          "identifierType": "telegram_id",
+          "issuedAt": "2026-12-11T22:00:52.731Z",
+          "expiresAt": "",
+          "durationDays": null,
+          "reason": "cheat",
+          "adminName": "Главный администратор",
+          "adminNameHidden": false,
+          "adminLevel": 5
+        }
+      ],
       "lastSeenToken": "6ZW027KA7O61PDE1",
       "statsUpdatedAt": "2026-11-10T11:51:56.225Z",
       "adCreatedCount": 11,
