@@ -10,25 +10,14 @@
   <script>window.__buyAdStartupInProgress = true;</script>
 
   <!-- Telegram WebApp -->
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
 
   <!-- Font Awesome (для toggles и иконок) -->
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"></noscript>
 
-  <link rel="stylesheet" href="styles.css" />
-
-<style>
-  #btn-support,
-  #btn-support:hover,
-  #btn-support:focus,
-  #btn-support:active,
-  #btn-support:visited {
-    text-decoration: none !important;
-    text-decoration-line: none !important;
-  }
-</style>
-<style id="preloader-critical-style">
+  <style id="preloader-critical-style">
   /* Показываем экран инициализации сразу, не дожидаясь выполнения JS-модулей. */
   #preloader.preloader {
     position: fixed;
@@ -48,6 +37,20 @@
   #preloader .preloader__card { max-width: 320px; text-align: center; }
   #preloader .preloader__text { line-height: 1.5; text-align: center; }
 </style>
+  <link rel="preload" href="styles.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="styles.css"></noscript>
+
+<style>
+  #btn-support,
+  #btn-support:hover,
+  #btn-support:focus,
+  #btn-support:active,
+  #btn-support:visited {
+    text-decoration: none !important;
+    text-decoration-line: none !important;
+  }
+</style>
+
 </head>
 
 <body>
@@ -972,17 +975,17 @@
   </template>
 
   <!-- SCRIPT -->
-   <script src="translations.js"></script>
-<script src="settings.js"></script>
-<script src="kick-config.js"></script>
-<script src="admin.js"></script>
-<script src="referral-system.js?v=referral-load-order-20261119"></script>
-<script src="script.js"></script>
-<script src="warning-system.js"></script>
-<script src="user-statistics.js"></script>
-<script src="supabase-config.js"></script>
-<script src="ip-history.js"></script>
-<script src="security-telemetry.js"></script>
+   <script src="translations.js" defer></script>
+<script src="settings.js" defer></script>
+<script src="kick-config.js" defer></script>
+<script src="admin.js" defer></script>
+<script src="referral-system.js?v=referral-load-order-20261119" defer></script>
+<script src="script.js" defer></script>
+<script src="warning-system.js" defer></script>
+<script src="user-statistics.js" defer></script>
+<script src="supabase-config.js" defer></script>
+<script src="ip-history.js" defer></script>
+<script src="security-telemetry.js" defer></script>
 </body>
 
 </html>
