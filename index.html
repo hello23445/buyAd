@@ -26,6 +26,24 @@
     text-decoration-line: none !important;
   }
 </style>
+<style id="preloader-critical-style">
+  /* Показываем экран инициализации сразу, не дожидаясь выполнения JS-модулей. */
+  #preloader.preloader {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+    background: #0b1220;
+    color: #cbd3ff;
+  }
+  #preloader.preloader[hidden] { display: none !important; }
+  #preloader .preloader__card { max-width: 320px; text-align: center; }
+  #preloader .preloader__text { line-height: 1.5; text-align: center; }
+</style>
 </head>
 
 <body>
@@ -33,7 +51,7 @@
   <div id="preloader" class="preloader" aria-hidden="false">
     <div class="preloader__card">
       <div class="spinner" aria-label="Loading"></div>
-      <div class="preloader__text" data-i18n="loading">Загрузка…</div>
+      <div class="preloader__text" data-i18n="loading">Идёт инициализация приложения - это займет пару минут</div>
     </div>
   </div>
 
