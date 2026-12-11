@@ -1032,8 +1032,27 @@
 
   window.BuyAdReferralBootstrap = function () {
     if (bootstrapPromise) return bootstrapPromise;
+    // The lightweight index.html performs registration before handing off to index2.html.
+    // Consume this one-use result so the full app does not register the same startapp twice.
+    try {
+      const handoff = JSON.parse(sessionStorage.getItem('buyAdReferralBootstrapHandoff') || 'null');
+      if (handoff && handoff.telegramId === telegramId() &&
+          Date.now() - Number(handoff.createdAt || 0) < 120000) {
+        sessionStorage.removeItem('buyAdReferralBootstrapHandoff');
+        bootstrapPromise = Promise.resolve(handoff.response || null);
+        referralLog('Использован результат регистрации из стартовой страницы');
+        return bootstrapPromise;
+      }
+    } catch (_) {}
     if (!telegramId() || !telegram()?.initData || !serviceUrl()) return Promise.resolve(null);
     bootstrapPromise = api('registerVisit').then(response => {
+      try {
+        sessionStorage.setItem('buyAdReferralBootstrapHandoff', JSON.stringify({
+          telegramId: telegramId(),
+          createdAt: Date.now(),
+          response
+        }));
+      } catch (_) {}
       referralLog('Проверка ожидающей награды', {
         referralPending: response?.referralPending === true,
         referralAccepted: response?.referralAccepted === true
