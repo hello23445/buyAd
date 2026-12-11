@@ -1,0 +1,295 @@
+(() => {
+  'use strict';
+
+  const PRELOAD_KEY = 'buyAdStartupPreflight';
+  const REFERRAL_START_KEY = 'buyAdReferralStartParam';
+  const $ = id => document.getElementById(id);
+  const text = value => { const node = $('preloader-text'); if (node) node.textContent = value; };
+  const log = (...args) => console.info('[BuyAd startup]', ...args);
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const safeJson = value => { try { return JSON.parse(value); } catch (_) { return null; } };
+
+  function savedIps() {
+    const raw = localStorage.getItem('userAPIs');
+    const parsed = safeJson(raw) ?? raw;
+    const found = new Set();
+    const valid = value => {
+      const ip = String(value || '').trim();
+      return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) && ip.split('.').every(part => Number(part) >= 0 && Number(part) <= 255)
+        || ip.includes(':') && /^[0-9a-f:]+$/i.test(ip);
+    };
+    const collect = value => {
+      if (typeof value === 'string') {
+        value.split(/[\s,;]+/).map(v => v.trim()).filter(valid).forEach(v => found.add(v.toLowerCase()));
+      } else if (Array.isArray(value)) value.forEach(collect);
+      else if (value && typeof value === 'object') Object.entries(value).forEach(([key, item]) => {
+        if (/^(ip|address|api|userapi)$/i.test(key) || typeof item === 'object') collect(item);
+        else if (typeof item === 'string' && valid(item)) collect(item);
+      });
+    };
+    collect(parsed);
+    return [...found];
+  }
+
+  function jsonpPrivateCall(action, params = {}) {
+    return new Promise((resolve, reject) => {
+      if (typeof GAS_PRIVATE_DATA_URL !== 'string' || !GAS_PRIVATE_DATA_URL) {
+        reject(new Error('Private data endpoint is not configured.'));
+        return;
+      }
+      const callbackName = '__buyadBootstrap_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
+      const query = new URLSearchParams({
+        action,
+        initData: String(window.Telegram?.WebApp?.initData || ''),
+        userToken: String(localStorage.getItem('get_UserToken') || ''),
+        callback: callbackName
+      });
+      if (params.userIp) query.set('userIp', params.userIp);
+      if (Array.isArray(params.userIPs)) query.set('userIPs', JSON.stringify(params.userIPs));
+      const script = document.createElement('script');
+      let settled = false;
+      const finish = (error, result) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+        script.remove();
+        error ? reject(error) : resolve(result);
+      };
+      const timer = setTimeout(() => finish(new Error('Private server timeout')), 15000);
+      window[callbackName] = result => finish(null, result);
+      script.onerror = () => finish(new Error('Private server request failed'));
+      script.src = GAS_PRIVATE_DATA_URL + (GAS_PRIVATE_DATA_URL.includes('?') ? '&' : '?') + query.toString();
+      document.head.appendChild(script);
+    });
+  }
+
+  async function getPublicIp() {
+    const cached = localStorage.getItem('buyAdStartupIp');
+    const cachedAt = Number(localStorage.getItem('buyAdStartupIpAt') || 0);
+    if (cached && Date.now() - cachedAt < 5 * 60 * 1000) return cached;
+    const endpoints = [
+      async signal => {
+        const response = await fetch('https://api.ipify.org?format=json', { cache: 'no-store', signal });
+        if (!response.ok) throw new Error('ipify failed');
+        return (await response.json()).ip;
+      },
+      async signal => {
+        const response = await fetch('https://api64.ipify.org?format=json', { cache: 'no-store', signal });
+        if (!response.ok) throw new Error('ipify64 failed');
+        return (await response.json()).ip;
+      },
+      async signal => {
+        const response = await fetch('https://www.cloudflare.com/cdn-cgi/trace', { cache: 'no-store', signal });
+        if (!response.ok) throw new Error('Cloudflare trace failed');
+        return ((await response.text()).match(/^ip=(.+)$/m) || [])[1] || '';
+      }
+    ];
+    for (const request of endpoints) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3500);
+      try {
+        const ip = String(await request(controller.signal) || '').trim();
+        if (ip) {
+          localStorage.setItem('buyAdStartupIp', ip);
+          localStorage.setItem('buyAdStartupIpAt', String(Date.now()));
+          const list = savedIps();
+          if (!list.includes(ip.toLowerCase())) {
+            list.push(ip.toLowerCase());
+            localStorage.setItem('userAPIs', JSON.stringify(list));
+          }
+          return ip;
+        }
+      } catch (error) {
+        log('IP endpoint unavailable:', error?.message || error);
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    return cached || '';
+  }
+
+  function parsePublicValue(source, name) {
+    const match = source.match(new RegExp('export\\s+const\\s+' + name + '\\s*=\\s*([\\'\"])(.*?)\\1\\s*;'));
+    return match ? match[2] : '';
+  }
+
+  function normalizeList(value) {
+    return Array.isArray(value) ? value : [];
+  }
+
+  async function run() {
+    const tg = window.Telegram?.WebApp;
+    try { tg?.ready?.(); tg?.expand?.(); } catch (_) {}
+
+    text('Инициализация…');
+    await sleep(80);
+
+    // Keep the app's persistent identity stable across the bootstrap/full-app page transition.
+    if (!localStorage.getItem('get_UserToken')) {
+      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+      let token = '';
+      for (let i = 0; i < 16; i++) token += alphabet[Math.floor(Math.random() * alphabet.length)];
+      localStorage.setItem('get_UserToken', token);
+    }
+
+    const telegramId = String(tg?.initDataUnsafe?.user?.id || '');
+    const token = String(localStorage.getItem('get_UserToken') || '');
+    const startParam = String(tg?.initDataUnsafe?.start_param || '');
+    try { if (startParam) sessionStorage.setItem(REFERRAL_START_KEY, startParam); } catch (_) {}
+
+    // 2. Check whether the app is globally available using the public switch.
+    let publicConfigText = '';
+    let publicConfigLoaded = false;
+    let appClosed = false;
+    try {
+      const response = await fetch('./admin2.js', { cache: 'no-store' });
+      if (!response.ok) throw new Error('admin2.js: ' + response.status);
+      publicConfigText = await response.text();
+      publicConfigLoaded = true;
+      appClosed = parsePublicValue(publicConfigText, 'CloseApp') === 'closed';
+    } catch (error) {
+      log('Could not read public app status; full app will retry:', error);
+    }
+    if (appClosed && !((window.ADMINS || []).some(admin => admin.admin_token === token && Number(admin.admin_level) >= 5))) {
+      log('The application is currently marked as closed.');
+    }
+
+    // 3. Process Telegram startapp referral registration before the Users row is initialized.
+    text('Загрузка данных реферальной системы');
+    try {
+      if (typeof window.BuyAdReferralBootstrap === 'function') {
+        await window.BuyAdReferralBootstrap();
+      }
+    } catch (error) {
+      log('Referral bootstrap failed; the full app can retry:', error);
+    }
+
+    // 4. Local checks: saved settings, local token, and locally configured blocks.
+    text('Загрузка данных локальных проверок…');
+    const localBlocked = Array.isArray(window.blockInApp) && window.blockInApp.includes(token);
+    const localSettings = {
+      language: localStorage.getItem('lang') || localStorage.getItem('language') || 'ru',
+      theme: localStorage.getItem('theme') || 'system',
+      userApis: savedIps()
+    };
+    await sleep(30);
+
+    // 5. User status check (local account-level block).
+    text('Проверка статуса…');
+    const userStatusBlocked = localBlocked;
+    await sleep(30);
+
+    // 6. Resolve the public IP.
+    text('Загрузка данных…');
+    const ip = await getPublicIp();
+
+    // 7. Check the token, Telegram ID and IP against the authenticated restriction endpoint.
+    text('Продолжение загрузки данных…');
+    let restrictionResponse = null;
+    try {
+      restrictionResponse = await jsonpPrivateCall('getMyRestrictions', {
+        userIp: ip,
+        userIPs: [...new Set([...localSettings.userApis, ...(ip ? [ip] : [])])]
+      });
+    } catch (error) {
+      log('Restriction pre-check unavailable; full app will retry:', error);
+    }
+    const restrictionData = restrictionResponse?.ok === true ? restrictionResponse.data || {} : {};
+    const valueOf = entry => String(entry && typeof entry === 'object'
+      ? entry.value || entry.token || entry.ip || entry.telegramId || '' : entry || '').trim();
+    const isBlocked = (list, value) => !!value && normalizeList(list).some(entry => valueOf(entry) === value);
+    const banByToken = isBlocked(restrictionData.BanForever, token);
+    const banByTelegram = isBlocked(restrictionData.BlockedUsersTelegramID, telegramId);
+    const ipCandidates = new Set([...localSettings.userApis, ...(ip ? [ip.toLowerCase()] : [])].map(v => String(v).toLowerCase()));
+    const banByIp = normalizeList(restrictionData.BlockedUsersIPadresses).some(entry => {
+      const value = valueOf(entry).toLowerCase();
+      const explicit = String(entry && typeof entry === 'object' ? entry.ip || '' : '').toLowerCase();
+      return ipCandidates.has(value) || (!!explicit && ipCandidates.has(explicit));
+    });
+
+    // 8. Fetch the full private configuration and merge its latest restrictions.
+    text('Загрузка конфигурации…');
+    let adminResponse = null;
+    try {
+      adminResponse = await jsonpPrivateCall('getAdminData', {
+        userIp: ip,
+        userIPs: [...ipCandidates]
+      });
+    } catch (error) {
+      log('Private configuration pre-load unavailable; full app will retry:', error);
+    }
+    const adminData = adminResponse?.ok === true ? adminResponse.data || {} : {};
+    const mergedConfig = {
+      BanForever: normalizeList(adminData.BanForever || restrictionData.BanForever),
+      BlockCreateAds: normalizeList(adminData.BlockCreateAds || restrictionData.BlockCreateAds),
+      BlockedUsersTelegramID: normalizeList(adminData.BlockedUsersTelegramID || restrictionData.BlockedUsersTelegramID),
+      BlockedUsersIPadresses: normalizeList(adminData.BlockedUsersIPadresses || restrictionData.BlockedUsersIPadresses),
+      CloseApp: parsePublicValue(publicConfigText, 'CloseApp'),
+      GASESES: parsePublicValue(publicConfigText, 'GASESES'),
+      Purchases2: parsePublicValue(publicConfigText, 'Purchases2'),
+      disableCreateAds2: parsePublicValue(publicConfigText, 'disableCreateAds2'),
+      disableEditingAds: parsePublicValue(publicConfigText, 'disableEditingAds'),
+      UserWarnings: normalizeList(adminData.UserWarnings || restrictionData.UserWarnings),
+      UserLogs: []
+    };
+    const adminLevel = Number(adminResponse?.admin?.admin_level || restrictionResponse?.admin?.admin_level || 0);
+    const finalBanByToken = isBlocked(mergedConfig.BanForever, token);
+    const finalBanByTelegram = isBlocked(mergedConfig.BlockedUsersTelegramID, telegramId);
+    const finalBanByIp = !(
+      adminLevel >= 5
+    ) && normalizeList(mergedConfig.BlockedUsersIPadresses).some(entry => {
+      const value = valueOf(entry).toLowerCase();
+      const explicit = String(entry && typeof entry === 'object' ? entry.ip || '' : '').toLowerCase();
+      return ipCandidates.has(value) || (!!explicit && ipCandidates.has(explicit));
+    });
+
+    const preflight = {
+      version: 1,
+      createdAt: Date.now(),
+      expiresAt: Date.now() + 45000,
+      telegramId,
+      token,
+      ip,
+      isIpBlocked: finalBanByIp || banByIp,
+      isTokenBlocked: finalBanByToken || banByToken,
+      isTelegramBlocked: finalBanByTelegram || banByTelegram,
+      userStatusBlocked,
+      appClosed: appClosed || mergedConfig.CloseApp === 'closed',
+      isMainAdmin: adminLevel >= 5,
+      configLoaded: publicConfigLoaded && (adminResponse?.ok === true || restrictionResponse?.ok === true),
+      runtimeAdmin2Config: mergedConfig,
+      localSettings
+    };
+    try { sessionStorage.setItem(PRELOAD_KEY, JSON.stringify(preflight)); } catch (_) {}
+    log('Preflight finished', {
+      configLoaded: preflight.configLoaded,
+      ipDetected: !!ip,
+      blocked: preflight.isTokenBlocked || preflight.isTelegramBlocked || preflight.isIpBlocked || preflight.userStatusBlocked,
+      appClosed: preflight.appClosed
+    });
+
+    // Preserve Telegram query parameters and startapp information for the next document.
+    const next = new URL('./index2.html', location.href);
+    next.search = location.search;
+    next.hash = location.hash;
+    location.replace(next.toString());
+  }
+
+  run().catch(error => {
+    console.error('[BuyAd startup] Bootstrap failed:', error);
+    text('Не удалось завершить инициализацию. Продолжаем запуск…');
+    try {
+      sessionStorage.setItem(PRELOAD_KEY, JSON.stringify({
+        version: 1, createdAt: Date.now(), expiresAt: Date.now() + 10000,
+        telegramId: String(window.Telegram?.WebApp?.initDataUnsafe?.user?.id || ''),
+        token: String(localStorage.getItem('get_UserToken') || ''),
+        configLoaded: false
+      }));
+    } catch (_) {}
+    const next = new URL('./index2.html', location.href);
+    next.search = location.search;
+    next.hash = location.hash;
+    location.replace(next.toString());
+  });
+})();
