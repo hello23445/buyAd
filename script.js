@@ -205,7 +205,9 @@ function showPreloader() {
   $('nav-crystals').disabled = true;
   $('nav-crystals').style.pointerEvents = 'none';
 }
-function hidePreloader() { 
+function hidePreloader() {
+  // During startup, nested checks must not hide the initial overlay prematurely.
+  if (window.__buyAdStartupInProgress) return;
   hide($('preloader'));
   document.body.classList.remove('preloader-scroll-locked'); window.scrollTo(0, Number(window.__buyAdPreloaderScrollY || 0)); 
   refreshBackButton();
@@ -5685,13 +5687,9 @@ $('admin-enable-edit-all').onclick = async () => {
 
 /* ========== INIT ========== */
 document.addEventListener('DOMContentLoaded', async () => {
-  // Start the watchdog before touching optional DOM controls so startup errors cannot
-  // leave the loading overlay visible forever.
+  // Keep the initial overlay visible until the complete startup sequence finishes.
+  window.__buyAdStartupInProgress = true;
   showPreloader();
-  const startupPreloaderWatchdog = setTimeout(() => {
-    console.warn('Startup watchdog: releasing the loading screen.');
-    hidePreloader();
-  }, 15000);
   const startupWait = (promise, timeoutMs, fallback) => Promise.race([
     Promise.resolve().then(() => promise).catch(error => { console.warn('Startup task failed:', error); return fallback; }),
     new Promise(resolve => setTimeout(() => resolve(fallback), timeoutMs))
@@ -5816,7 +5814,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch (startupError) {
     console.error('Application startup error:', startupError);
   } finally {
-    clearTimeout(startupPreloaderWatchdog);
+    window.__buyAdStartupInProgress = false;
     hidePreloader();
   }
 });
