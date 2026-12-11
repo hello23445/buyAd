@@ -263,7 +263,7 @@
       const unavailable = document.createElement('p');
       unavailable.textContent = language === 'en'
         ? 'The application is temporarily unavailable.'
-        : 'Приложение временно недоступно';
+        : 'Приложение временно недоступно.';
       Object.assign(unavailable.style, { margin: '0 0 10px', fontSize: '15px', lineHeight: '1.5', opacity: '.9' });
 
       const news = document.createElement('p');
@@ -275,7 +275,7 @@
       newsLink.rel = 'noopener noreferrer';
       newsLink.textContent = '@NickNaymes2Bot';
       Object.assign(newsLink.style, { color: '#69a9ff', textDecoration: 'underline' });
-      news.append(newsLink, document.createTextNode(' – ' + (language === 'en' ? 'Bot news' : 'Новости бота')));
+      news.append(document.createTextNode('- '), newsLink, document.createTextNode(' – ' + (language === 'en' ? 'Bot news.' : 'Новости бота.')));
 
       const newsButton = document.createElement('a');
       newsButton.href = 'https://t.me/NickNaymes2Bot';
