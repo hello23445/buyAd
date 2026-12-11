@@ -275,7 +275,7 @@
       newsLink.rel = 'noopener noreferrer';
       newsLink.textContent = '@NickNaymes2Bot';
       Object.assign(newsLink.style, { color: '#69a9ff', textDecoration: 'underline' });
-      news.append(document.createTextNode('- '), newsLink, document.createTextNode(' – ' + (language === 'en' ? 'Bot news.' : 'Новости бота.')));
+      news.append(newsLink, document.createTextNode(' – ' + (language === 'en' ? 'Bot news.' : 'Новости бота.')));
 
       const newsButton = document.createElement('a');
       newsButton.href = 'https://t.me/NickNaymes2Bot';
