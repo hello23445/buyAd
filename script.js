@@ -695,6 +695,8 @@ function updateAdminLevelBadge() {
   });
   const clear = $('admin-clear-localstorage');
   if (clear) clear.hidden = !(baseLevel === 5 && Number(admin?.admin_level) === 5);
+  const clearAllLocalData = $('admin-clear-local-storage');
+  if (clearAllLocalData) clearAllLocalData.hidden = !(baseLevel === 5 && Number(admin?.admin_level) === 5);
 
   // Поиск IP показывается исходному администратору 5-го уровня независимо
   // от локального переключателя уровня. Кнопка не должна оставаться скрытой
@@ -5596,6 +5598,12 @@ $('admin-open-app').onclick = async () => {
 };
 
 $('admin-clear-local-storage').onclick = async () => {
+  const currentAdmin = getCurrentAdmin();
+  const originalAdmin = getBaseAdminByToken();
+  if (Number(originalAdmin?.admin_level) !== 5 || Number(currentAdmin?.admin_level) !== 5) {
+    alert('Эта возможность доступна только администраторам 5-го уровня.');
+    return;
+  }
   if (!await confirmAdminMenuAction(
     'Стереть все данные?',
     'Будут удалены все данные buyAd, сохранённые в localStorage этого браузера, включая токен администратора, настройки и локальные данные. После очистки приложение перезагрузится. Это действие нельзя отменить.',
