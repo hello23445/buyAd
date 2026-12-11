@@ -267,8 +267,15 @@
       Object.assign(unavailable.style, { margin: '0 0 10px', fontSize: '15px', lineHeight: '1.5', opacity: '.9' });
 
       const news = document.createElement('p');
-      news.textContent = '@NickNaymes2Bot – ' + (language === 'en' ? 'Bot news' : 'Новости бота');
       Object.assign(news.style, { margin: '0 0 18px', fontSize: '14px', lineHeight: '1.5', fontWeight: '600' });
+
+      const newsLink = document.createElement('a');
+      newsLink.href = 'https://t.me/NickNaymes2Bot';
+      newsLink.target = '_blank';
+      newsLink.rel = 'noopener noreferrer';
+      newsLink.textContent = '@NickNaymes2Bot';
+      Object.assign(newsLink.style, { color: '#69a9ff', textDecoration: 'underline' });
+      news.append(newsLink, document.createTextNode(' – ' + (language === 'en' ? 'Bot news' : 'Новости бота')));
 
       const newsButton = document.createElement('a');
       newsButton.href = 'https://t.me/NickNaymes2Bot';
