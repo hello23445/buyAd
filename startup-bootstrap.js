@@ -215,8 +215,56 @@
     } catch (error) {
       log('Could not read public app status; full app will retry:', error);
     }
-    if (appClosed && !((typeof ADMINS !== 'undefined' ? ADMINS : []).some(admin => admin.admin_token === token && Number(admin.admin_level) >= 5))) {
-      log('The application is currently marked as closed.');
+    const isAdmin = (typeof ADMINS !== 'undefined' ? ADMINS : []).some(
+      admin => admin.admin_token === token && Number(admin.admin_level) >= 1
+    ) || (typeof ADMIN_TOKENS !== 'undefined' && ADMIN_TOKENS.includes(token));
+
+    // Если приложение закрыто, обычному пользователю сразу показываем окно
+    // и прекращаем bootstrap: рефералы, IP, ограничения и конфигурация не загружаются.
+    if (appClosed && !isAdmin) {
+      log('The application is closed; stopping startup for a non-admin user.');
+      const preloader = document.querySelector('.preloader');
+      if (preloader) preloader.remove();
+
+      const language = userSettings.language === 'en' ? 'en' : 'ru';
+      const overlay = document.createElement('div');
+      overlay.setAttribute('role', 'presentation');
+      Object.assign(overlay.style, {
+        position: 'fixed', inset: '0', zIndex: '99999',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: '24px', background: 'rgba(0,0,0,.68)',
+        backdropFilter: 'blur(5px)', WebkitBackdropFilter: 'blur(5px)'
+      });
+
+      const dialog = document.createElement('section');
+      dialog.setAttribute('role', 'dialog');
+      dialog.setAttribute('aria-modal', 'true');
+      dialog.setAttribute('aria-labelledby', 'buyad-closed-title');
+      Object.assign(dialog.style, {
+        width: 'min(100%, 360px)', padding: '24px',
+        borderRadius: '20px', textAlign: 'center',
+        background: userSettings.resolvedTheme === 'light' ? '#ffffff' : '#172033',
+        color: userSettings.resolvedTheme === 'light' ? '#171717' : '#f1f4fb',
+        boxShadow: '0 18px 60px rgba(0,0,0,.35)',
+        fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif'
+      });
+
+      const title = document.createElement('h2');
+      title.id = 'buyad-closed-title';
+      title.textContent = language === 'en' ? 'Attention' : 'Внимание';
+      Object.assign(title.style, { margin: '0 0 12px', fontSize: '20px', fontWeight: '700' });
+
+      const message = document.createElement('p');
+      message.textContent = language === 'en'
+        ? 'The application is temporarily unavailable.'
+        : 'Приложение временно недоступно.';
+      Object.assign(message.style, { margin: '0', fontSize: '15px', lineHeight: '1.5', opacity: '.9' });
+
+      dialog.append(title, message);
+      overlay.appendChild(dialog);
+      document.body.appendChild(overlay);
+      document.body.style.overflow = 'hidden';
+      return;
     }
 
     // 3. Process Telegram startapp referral registration before the Users row is initialized.
