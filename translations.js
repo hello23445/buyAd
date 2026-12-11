@@ -151,7 +151,7 @@ const CRYSTALS_BUTTONS = [
 const i18n = {
   ru: {
     appTitle: 'Покупка рекламы',
-    loading: 'Загрузка…',
+    loading: 'Идёт инициализация приложения - это займет пару минут',
     btnCreateAd: 'Создать рекламу',
     btnMyAds: 'Мои рекламы',
     btnSettings: 'Настройки',
@@ -521,7 +521,7 @@ const i18n = {
 
   en: {
     appTitle: 'Ad Purchase',
-    loading: 'Loading…',
+    loading: 'The app is initializing - this may take a couple of minutes',
     btnCreateAd: 'Create ad',
     btnMyAds: 'My ads',
     btnSettings: 'Settings',
