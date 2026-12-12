@@ -39,6 +39,9 @@ function doGet(e) {
       const admin = requireAdmin_(user);
       const payload = JSON.parse(String(p.payload || '{}'));
       result = { ok: true, result: mutatePunishment_(admin, action, payload) };
+    } else if (action === 'submitAppeal') {
+      const payload = JSON.parse(String(p.payload || '{}'));
+      result = submitAppeal_(user, String(p.userToken || ''), payload);
     } else if (action === 'sendAdNotification') {
       const payload = JSON.parse(String(p.payload || '{}'));
       result = sendAdNotification_(user, payload);
@@ -314,6 +317,85 @@ function sendAdNotification_(user, payload) {
   ].join('\n');
   telegramBotRequest_('sendMessage', { chat_id: chatId, text: message });
   return { ok: true };
+}
+
+
+
+function submitAppeal_(user, userToken, payload) {
+  const properties = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const userIPs = Array.isArray(payload.userIPs) ? payload.userIPs.map(v => String(v || '').trim()).filter(Boolean) : [];
+    const restrictions = getMyRestrictions_(user, userToken, userIPs);
+    const match = (list) => Array.isArray(list) && list.length ? list[0] : null;
+    const active = [
+      { type: 'token', label: 'Забанен по токену', entry: match(restrictions.BanForever) },
+      { type: 'telegram', label: 'Забанен по Telegram ID', entry: match(restrictions.BlockedUsersTelegramID) },
+      { type: 'ip', label: 'Забанен по IP-адресу', entry: match(restrictions.BlockedUsersIPadresses) }
+    ].find(item => item.entry);
+    const key = 'BUYAD_APPEAL_' + String(user.id);
+    if (!active) {
+      properties.deleteProperty(key);
+      throw new Error('Активное наказание не найдено. Подать апелляцию можно только при действующей блокировке.');
+    }
+    const existing = properties.getProperty(key);
+    if (existing) {
+      let saved;
+      try { saved = JSON.parse(existing); } catch (_) { saved = null; }
+      if (saved && saved.appealNumber) return { ok: true, alreadySubmitted: true, appealNumber: saved.appealNumber };
+      properties.deleteProperty(key);
+    }
+
+    const appealNumber = String(Math.floor(1111 + Math.random() * (99999999 - 1111 + 1)));
+    const reason = String(payload.explanation || '').slice(0, 500);
+    const entry = active.entry && typeof active.entry === 'object' ? active.entry : {};
+    const hiddenAdmin = entry.adminNameHidden === true;
+    const adminName = hiddenAdmin ? 'Скрыто' : String(entry.adminName || entry.admin_name || entry.issuedBy || 'Не указано');
+    const duration = String(entry.duration || entry.period || entry.expiresIn || (entry.expiresAt ? 'До ' + entry.expiresAt : 'Навсегда'));
+    const issuedAt = String(entry.createdAt || entry.created_at || entry.issuedAt || entry.issued_at || entry.date || entry.timestamp || 'Не указана');
+    const expiresAt = String(entry.expiresAt || entry.expires_at || entry.until || 'Не указана');
+    const reasonText = String(entry.reason || entry.reasonText || entry.description || 'Не указана');
+    const warnings = Array.isArray(restrictions.UserWarnings) ? restrictions.UserWarnings.length : 0;
+    const userIp = String(payload.userIp || 'Не удалось определить');
+    const ipHistory = userIPs.length ? userIPs.join(', ') : 'Нет данных';
+    const adsCount = String(payload.adsCount ?? 'Не удалось получить');
+    const crystals = String(payload.crystals ?? 'Не удалось получить');
+    const status = active.label;
+    const message = [
+      '📨 АПЕЛЛЯЦИЯ №' + appealNumber,
+      '',
+      '👤 Информация о пользователе:',
+      '1. Telegram ID пользователя: ' + user.id,
+      '2. Токен пользователя: ' + String(userToken || 'Не указан'),
+      '3. IP-адрес пользователя: ' + userIp,
+      '4. История адресов пользователя: ' + ipHistory,
+      '',
+      '📊 Информация об аккаунте пользователя:',
+      '1. Создано реклам: ' + adsCount,
+      '2. Количество кристаллов: ' + crystals,
+      '3. Статус: ' + status,
+      '4. Количество текущих предупреждений: ' + warnings,
+      '',
+      '🔒 Информация о блокировке:',
+      '1. Тип ограничения: ' + active.type,
+      '2. Срок действия: ' + duration,
+      '3. Дата применения: ' + issuedAt,
+      '4. Дата окончания: ' + expiresAt,
+      '5. Выдал: ' + adminName,
+      '6. Причина: ' + reasonText,
+      '7. Объяснение пользователя: ' + (reason || 'Не предоставлено'),
+      '',
+      '🕒 Дата подачи: ' + new Date().toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })
+    ].join('\\n');
+    const chatId = String(properties.getProperty('BUYAD_APPEALS_CHAT_ID') || properties.getProperty('BUYAD_NOTIFICATION_CHAT_ID') || '').trim();
+    if (!chatId) throw new Error('Не настроен чат для получения апелляций (BUYAD_APPEALS_CHAT_ID).');
+    telegramBotRequest_('sendMessage', { chat_id: chatId, text: message, disable_web_page_preview: true });
+    properties.setProperty(key, JSON.stringify({ appealNumber, type: active.type, submittedAt: new Date().toISOString() }));
+    return { ok: true, alreadySubmitted: false, appealNumber };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function createInvoiceLink_(user, payload) {
