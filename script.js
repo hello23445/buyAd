@@ -1639,30 +1639,43 @@ let currentBlockedDetails = null;
 function renderBlockedScreenDetails(lang = localStorage.getItem(LS.lang) || 'ru') {
   const details = currentBlockedDetails;
   if (!details) return;
+  const entry = details.entry && typeof details.entry === 'object' ? details.entry : {};
+  const ru = lang === 'ru';
+  const typeEl = $('blocked-type');
+  if (typeEl) typeEl.textContent = details.type === 'ip' ? 'IP' : details.type === 'telegram' ? 'Telegram ID' : (ru ? 'Аккаунт' : 'Account');
   const durationEl = $('blocked-duration');
-  if (durationEl) {
-    durationEl.textContent = (lang === 'ru' ? 'Срок блокировки: ' : 'Ban duration: ') + formatPunishmentDuration(details.entry, lang);
-    durationEl.hidden = false;
-  }
+  if (durationEl) durationEl.textContent = formatPunishmentDuration(details.entry, lang);
   const reasonEl = $('blocked-reason');
-  if (reasonEl) {
-    if (details.reason) {
-      reasonEl.textContent = (i18n[lang]?.blockedReasonPrefix || (lang === 'ru' ? 'Причина:' : 'Reason:')) + ' ' + details.reason;
-      reasonEl.hidden = false;
-    } else {
-      reasonEl.textContent = '';
-      reasonEl.hidden = true;
-    }
+  const reasonBox = $('blocked-reason-box');
+  if (reasonEl && reasonBox) {
+    reasonEl.textContent = details.reason || (ru ? 'Причина не указана.' : 'No reason provided.');
+    reasonBox.hidden = false;
   }
+  const blockedByRow = $('blocked-by-admin-row');
   const blockedByEl = $('blocked-by-admin');
-  if (blockedByEl) {
-    const hiddenName = !!(details.entry && typeof details.entry === 'object' && details.entry.adminNameHidden === true);
+  if (blockedByRow && blockedByEl) {
+    const hiddenName = entry.adminNameHidden === true;
     const displayName = hiddenName
-      ? (i18n[lang]?.adminNameHidden || (lang === 'ru' ? 'Скрыто' : 'Hidden'))
-      : (details.adminName || (lang === 'ru' ? 'Администратор' : 'Administrator'));
-    blockedByEl.textContent = (lang === 'ru' ? 'Заблокировал админ: ' : 'Blocked by admin: ') + displayName;
-    blockedByEl.hidden = false;
+      ? (i18n[lang]?.adminNameHidden || (ru ? 'Скрыто' : 'Hidden'))
+      : (details.adminName || (ru ? 'Администратор' : 'Administrator'));
+    blockedByEl.textContent = displayName;
+    blockedByRow.hidden = false;
   }
+  const formatDate = value => {
+    if (value == null || value === '') return '';
+    let date;
+    if (typeof value === 'number' || /^\\d{10,13}$/.test(String(value))) {
+      const number = Number(value);
+      date = new Date(number < 1e12 ? number * 1000 : number);
+    } else date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  };
+  const issued = formatDate(entry.createdAt || entry.created_at || entry.issuedAt || entry.issued_at || entry.date || entry.timestamp);
+  const expires = formatDate(entry.expiresAt || entry.expires_at || entry.until);
+  const issuedRow = $('blocked-issued-row');
+  if (issuedRow) { issuedRow.hidden = !issued; if (issued) $('blocked-issued').textContent = issued; }
+  const expiresRow = $('blocked-expires-row');
+  if (expiresRow) { expiresRow.hidden = !expires; if (expires) $('blocked-expires').textContent = expires; }
 }
 
 function showSpecialModal(title, body, type) {
@@ -1809,7 +1822,7 @@ async function applyRuntimeBlockings() {
                 (entry && typeof entry === 'object' && candidates.includes(String(entry.ip || '').trim().toLowerCase()));
             }) || null)
           : null;
-    currentBlockedDetails = { reason: punishmentReason, adminName: punishmentAdminName, entry: punishmentEntry };
+    currentBlockedDetails = { reason: punishmentReason, adminName: punishmentAdminName, entry: punishmentEntry, type: isIpBan ? 'ip' : isTelegramBan ? 'telegram' : 'token' };
     renderBlockedScreenDetails(lang);
     
     $('btn-copy-token-blocked').onclick = () => {
