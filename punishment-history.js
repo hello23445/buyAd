@@ -8,7 +8,8 @@
     records: [],
     loading: false,
     error: '',
-    nextRefreshAt: 0
+    nextRefreshAt: 0,
+    preloaded: false
   };
   let screen = null;
   let list = null;
@@ -395,7 +396,11 @@
     }
     if (typeof window.refreshBackButton === 'function') window.refreshBackButton();
     applyLanguage();
-    await load(true);
+    if (!state.preloaded) await load(true);
+    else {
+      render();
+      updateRefreshButton();
+    }
   }
 
   function close() {
@@ -408,6 +413,24 @@
 
   function install() {
     createScreen();
+    const preload = window.__buyAdPreflight?.punishmentHistory;
+    if (preload && typeof preload === 'object') {
+      state.records = Array.isArray(preload.history) ? preload.history : [];
+      state.preloaded = true;
+      state.error = preload.ok === true ? '' : (preload.error || tx('Не удалось загрузить историю наказаний.', 'Could not load punishment history.'));
+      const loadedAt = Number(preload.loadedAt || 0);
+      state.nextRefreshAt = loadedAt ? loadedAt + 120000 : 0;
+      if (state.nextRefreshAt > Date.now()) {
+        if (refreshTimer) clearInterval(refreshTimer);
+        refreshTimer = setInterval(() => {
+          updateRefreshButton();
+          if (Date.now() >= state.nextRefreshAt) {
+            clearInterval(refreshTimer);
+            refreshTimer = null;
+          }
+        }, 1000);
+      }
+    }
     document.getElementById('settings-nav-punishments')?.addEventListener('click', () => open('all'));
     applyLanguage();
   }
