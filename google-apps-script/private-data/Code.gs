@@ -674,10 +674,19 @@ function submitAppeal_(user, userToken, payload) {
       if (item.sourceList !== requestedSource) return false;
       const entry = item.entry && typeof item.entry === 'object' ? item.entry : {};
       const idMatch = requestedWarningId && String(entry.id || entry.warningId || '') === requestedWarningId;
-      const identifierMatch = requestedIdentifier && entryValue_(entry) === requestedIdentifier;
+      const entryToken = String(entry.token || entry.userToken || entry.user_token || '');
+      const entryTelegramId = String(entry.telegramId || entry.telegramID || entry.userId || entry.user_id || '');
+      const identifierMatch = requestedIdentifier && (
+        entryValue_(entry) === requestedIdentifier ||
+        (requested.targetType === 'token' && entryToken === requestedIdentifier) ||
+        (requested.targetType === 'telegramId' && entryTelegramId === requestedIdentifier) ||
+        entryToken === requestedIdentifier || entryTelegramId === requestedIdentifier
+      );
       const reasonMatch = !requested.reason || String(entry.reason || entry.reasonText || entry.description || '') === String(requested.reason);
       const issued = String(entry.issuedAt || entry.timestamp || entry.createdAt || '');
-      const issuedMatch = !requested.issuedAt || !issued || issued === String(requested.issuedAt);
+      const issuedMatch = !requested.issuedAt || !issued || issued === String(requested.issuedAt) ||
+        (Date.parse(issued) && Date.parse(String(requested.issuedAt)) &&
+          Math.abs(Date.parse(issued) - Date.parse(String(requested.issuedAt))) < 60000);
       return (idMatch || identifierMatch) && reasonMatch && issuedMatch;
     }) : null;
     // Some old history rows have a generated history UUID instead of the original
@@ -695,7 +704,10 @@ function submitAppeal_(user, userToken, payload) {
             Math.abs(Date.parse(issued) - Date.parse(String(requested.issuedAt))) < 60000);
         const reasonMatches = !requested.reason ||
           String(value.reason || value.reasonText || value.description || '') === String(requested.reason);
-        return requestedDateMatches && reasonMatches;
+        const ownerMatches = belongsToCurrentUser(value) ||
+          (requested.targetType === 'token' && String(value.token || value.userToken || value.user_token || '') === requestedIdentifier) ||
+          (requested.targetType === 'telegramId' && String(value.telegramId || value.telegramID || value.userId || value.user_id || '') === requestedIdentifier);
+        return ownerMatches && requestedDateMatches && reasonMatches;
       }).sort((a, b) => Date.parse(b.issuedAt || b.timestamp || b.createdAt || 0) - Date.parse(a.issuedAt || a.timestamp || a.createdAt || 0));
       if (userWarnings.length) active = { type: 'warning', sourceList: 'UserWarnings', label: 'Предупреждение', entry: userWarnings[0] };
     }
