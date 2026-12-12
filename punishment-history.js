@@ -65,8 +65,10 @@
     const cutoff = cutoffDate().getTime();
     const issued = Date.parse(row.issuedAt || row.timestamp || row.createdAt || '');
     const removed = Date.parse(row.removedAt || '');
+    const expiry = Date.parse(row.expiresAt || row.removeAt || row.lockUntil || '');
     return (Number.isFinite(issued) && issued >= cutoff) ||
       (Number.isFinite(removed) && removed >= cutoff) ||
+      (!isActive(row) && Number.isFinite(expiry) && expiry >= cutoff) ||
       (!Number.isFinite(issued) && isActive(row));
   }
 
@@ -199,7 +201,7 @@
     screen.querySelector('#refresh-punishment-history span').textContent = tx('Обновить', 'Refresh');
     screen.querySelector('#punishment-history-summary-title').textContent = tx('Ваша история ограничений', 'Your restriction history');
     screen.querySelector('#punishment-history-description').textContent =
-      tx('Показаны наказания, выданные или завершённые за последние 2 календарных месяца. Действующие ограничения также остаются в списке.', 'Shows punishments issued or ended in the last 2 calendar months. Current restrictions remain visible too.');
+      tx('Показаны наказания, выданные или завершившиеся за последние 2 месяца. Действующие ограничения также остаются в списке.', 'Shows punishments issued or ended in the last 2 months. Current restrictions remain visible too.');
     screen.querySelector('#punishment-history-category-heading').textContent = tx('Категории', 'Categories');
     screen.querySelector('#punishment-history-status-heading').textContent = tx('Статус', 'Status');
     render();
