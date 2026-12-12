@@ -7,13 +7,15 @@
     status: 'all',
     records: [],
     loading: false,
-    error: ''
+    error: '',
+    nextRefreshAt: 0
   };
   let screen = null;
   let list = null;
   let filters = null;
   let summary = null;
   let statusLine = null;
+  let refreshTimer = null;
 
   const lang = () => localStorage.getItem('lang') === 'en' ? 'en' : 'ru';
   const tx = (ru, en) => lang() === 'ru' ? ru : en;
@@ -151,9 +153,7 @@
           '<div class="screen__title" id="punishment-history-title"></div>' +
           '<button id="refresh-punishment-history" class="btn btn--ghost" type="button"><i class="fa-solid fa-rotate"></i><span></span></button>' +
         '</div>' +
-        '<div class="card punishment-history__intro">' +
-          '<div class="card__title" id="punishment-history-summary-title"></div>' +
-          '<div class="hint" id="punishment-history-description"></div>' +
+        '<div class="card">' +
           '<div class="punishment-history__stats" id="punishment-history-summary"></div>' +
         '</div>' +
         '<div class="card punishment-history__filter-card">' +
@@ -172,7 +172,7 @@
     statusLine = screen.querySelector('#punishment-history-status-line');
 
     screen.querySelector('#back-from-punishment-history').addEventListener('click', close);
-    screen.querySelector('#refresh-punishment-history').addEventListener('click', load);
+    screen.querySelector('#refresh-punishment-history').addEventListener('click', () => load(false));
     filters.addEventListener('click', event => {
       const button = event.target.closest('[data-filter-group][data-filter-value]');
       if (!button) return;
@@ -191,17 +191,11 @@
   }
 
   function applyLanguage() {
-    const title = tx('Список наказаний за 2 месяца', 'Punishment history — 2 months');
-    const oldButton = document.querySelector('#settings-nav-warnings .menu__text');
+    const title = tx('Список наказаний', 'Punishment list');
     const newButton = document.querySelector('#settings-nav-punishments .menu__text');
-    if (oldButton) oldButton.textContent = tx('Список предупреждений', 'Warning list');
     if (newButton) newButton.textContent = title;
     if (!screen) return;
     screen.querySelector('#punishment-history-title').textContent = title;
-    screen.querySelector('#refresh-punishment-history span').textContent = tx('Обновить', 'Refresh');
-    screen.querySelector('#punishment-history-summary-title').textContent = tx('Ваша история ограничений', 'Your restriction history');
-    screen.querySelector('#punishment-history-description').textContent =
-      tx('Показаны наказания, выданные или завершившиеся за последние 2 месяца. Действующие ограничения также остаются в списке.', 'Shows punishments issued or ended in the last 2 months. Current restrictions remain visible too.');
     screen.querySelector('#punishment-history-category-heading').textContent = tx('Категории', 'Categories');
     screen.querySelector('#punishment-history-status-heading').textContent = tx('Статус', 'Status');
     render();
@@ -313,9 +307,39 @@
     list.innerHTML = visible.map(recordCard).join('');
   }
 
-  async function load() {
+  function updateRefreshButton() {
+    if (!screen) return;
+    const button = screen.querySelector('#refresh-punishment-history');
+    if (!button) return;
+    const remaining = Math.max(0, state.nextRefreshAt - Date.now());
+    const seconds = Math.ceil(remaining / 1000);
+    button.disabled = state.loading || seconds > 0;
+    const label = seconds > 0
+      ? tx('Обновить', 'Refresh') + ' (' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ')'
+      : tx('Обновить', 'Refresh');
+    button.querySelector('span').textContent = label;
+    button.setAttribute('aria-label', label);
+  }
+
+  function startRefreshCooldown() {
+    state.nextRefreshAt = Date.now() + 120000;
+    if (refreshTimer) clearInterval(refreshTimer);
+    updateRefreshButton();
+    refreshTimer = setInterval(() => {
+      updateRefreshButton();
+      if (Date.now() >= state.nextRefreshAt) {
+        clearInterval(refreshTimer);
+        refreshTimer = null;
+      }
+    }, 1000);
+  }
+
+  async function load(force = false) {
     if (!screen) createScreen();
     if (!screen) return;
+    if (state.loading) return;
+    if (!force && Date.now() < state.nextRefreshAt) return;
+    startRefreshCooldown();
     state.loading = true;
     state.error = '';
     render();
@@ -353,6 +377,7 @@
     } finally {
       state.loading = false;
       render();
+      updateRefreshButton();
     }
   }
 
@@ -370,12 +395,14 @@
     }
     if (typeof window.refreshBackButton === 'function') window.refreshBackButton();
     applyLanguage();
-    await load();
+    await load(true);
   }
 
   function close() {
     if (!screen) return;
-    document.querySelectorAll('.screen').forEach(item => { item.hidden = item.id !== 'screen-settings'; });
+    screen.hidden = true;
+    const settings = document.getElementById('screen-settings');
+    document.querySelectorAll('.screen').forEach(item => { item.hidden = item !== settings; });
     if (typeof window.refreshBackButton === 'function') window.refreshBackButton();
   }
 
