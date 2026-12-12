@@ -268,13 +268,13 @@ function mutatePunishment_(admin, action, payload) {
       return entryValue_(row) === key &&
         (name !== 'BlockCreateAds' || !requestedType || String(row && row.type || '') === requestedType);
     });
+    const originalRows = rows.slice();
     if (action === 'updatePunishment') {
       if (index >= 0) rows[index] = value;
       else rows.push(value);
     } else {
       if (index >= 0) rows.splice(index, 1);
     }
-    const originalRows = rows.slice();
     cell.setValue(JSON.stringify(rows));
     try {
       if (index >= 0) updatePunishmentHistory_(name, action, value, admin);
@@ -332,6 +332,7 @@ function historyRecordFromEntry_(listName, entry, admin, useCurrentTime) {
     issuedAt: String(value.issuedAt || value.timestamp || (useCurrentTime ? new Date().toISOString() : '')),
     expiresAt: String(value.expiresAt || value.removeAt || value.lockUntil || ''),
     durationDays: value.durationDays == null ? null : value.durationDays,
+    count: value.count == null ? '' : value.count,
     adminName: String(value.adminName || value.issuedByName || (admin && admin.admin_name) || ''),
     adminNameHidden: value.adminNameHidden === true || value.admin_name_hidden === true,
     adminTelegramId: String(value.issuedByTelegramId || value.issued_by_telegram_id || (admin && admin.telegram_id) || ''),
@@ -463,8 +464,8 @@ function syncMyWarningHistory_(user, userToken, payload) {
 }
 
 function recordWarningHistory_(admin, payload) {
-  requirePermission_(admin, 'manageWarnings', 2);
   const operation = String(payload && payload.operation || '');
+  requirePermission_(admin, operation === 'remove' ? 'removeWarnings' : 'issueWarnings', 2);
   const entry = payload && payload.entry && typeof payload.entry === 'object' ? payload.entry : null;
   if (!entry || !entry.id) throw new Error('Не указана запись предупреждения.');
   const history = readPunishmentHistory_();
