@@ -272,6 +272,8 @@ function mutatePunishment_(admin, action, payload) {
         (name !== 'BlockCreateAds' || !requestedType || String(row && row.type || '') === requestedType);
     });
     const matchedEntry = index >= 0 ? rows[index] : null;
+    const shouldRecordUpdate = action === 'updatePunishment' &&
+      (index < 0 || JSON.stringify(matchedEntry) !== JSON.stringify(value));
     const originalRows = rows.slice();
     if (action === 'updatePunishment') {
       if (index >= 0) rows[index] = value;
@@ -281,7 +283,7 @@ function mutatePunishment_(admin, action, payload) {
     }
     cell.setValue(JSON.stringify(rows));
     try {
-      if (action === 'updatePunishment' || index >= 0) updatePunishmentHistory_(name, action, action === 'removePunishment' && matchedEntry ? matchedEntry : value, admin);
+      if (shouldRecordUpdate || (action === 'removePunishment' && index >= 0)) updatePunishmentHistory_(name, action, action === 'removePunishment' && matchedEntry ? matchedEntry : value, admin);
     } catch (historyError) {
       cell.setValue(JSON.stringify(originalRows));
       throw new Error('Не удалось сохранить историю наказаний; изменение отменено: ' + String(historyError && historyError.message || historyError));
