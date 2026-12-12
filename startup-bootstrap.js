@@ -469,6 +469,73 @@
       UserWarnings: normalizeList(adminData.UserWarnings || restrictionData.UserWarnings),
       UserLogs: []
     };
+    // Load the user's punishment history on the lightweight index.html page,
+    // before handing control to index2.html. This is non-blocking for startup.
+    let punishmentHistoryPreload = {
+      ok: false,
+      error: 'История наказаний пока недоступна.',
+      history: [],
+      loadedAt: Date.now()
+    };
+    try {
+      const currentUserWarnings = mergedConfig.UserWarnings.filter(row =>
+        row && (
+          (token && String(row.token || '') === token) ||
+          (telegramId && String(row.telegramId || '') === telegramId)
+        )
+      );
+      if (currentUserWarnings.length) {
+        try {
+          await jsonpPrivateCall('syncMyWarningHistory', { entries: currentUserWarnings });
+        } catch (syncError) {
+          log('Could not sync warning history during startup:', syncError);
+        }
+      }
+      const historyResponse = await jsonpPrivateCall('getMyPunishmentHistory', {
+        userIp: ip,
+        userIPs: [...ipCandidates]
+      });
+      if (historyResponse?.ok === true && historyResponse.data) {
+        const records = Array.isArray(historyResponse.data.history) ? historyResponse.data.history.slice() : [];
+        const knownWarnings = new Set(records.map(row => String(row.warningId || row.id || '')).filter(Boolean));
+        currentUserWarnings.forEach(row => {
+          const id = String(row.id || '');
+          if (id && !knownWarnings.has(id)) {
+            records.push({
+              id,
+              warningId: id,
+              type: 'warning',
+              sourceList: 'UserWarnings',
+              targetType: row.token ? 'token' : 'telegramId',
+              targetIdentifier: row.token || row.telegramId || '',
+              targetToken: row.token || '',
+              targetTelegramId: row.telegramId || '',
+              reason: row.reason || '',
+              issuedAt: row.issuedAt || row.timestamp || row.createdAt || '',
+              expiresAt: row.lockUntil || row.removeAt || '',
+              durationDays: row.lockUntil ? 5 : 2,
+              count: row.count || '',
+              adminName: row.adminName || '',
+              adminNameHidden: row.adminNameHidden === true,
+              adminTelegramId: row.adminTelegramId || '',
+              removedAt: '',
+              removalReason: ''
+            });
+          }
+        });
+        punishmentHistoryPreload = {
+          ok: true,
+          history: records,
+          loadedAt: Date.now()
+        };
+      } else {
+        punishmentHistoryPreload.error = historyResponse?.error || 'Не удалось загрузить историю наказаний.';
+      }
+    } catch (historyError) {
+      punishmentHistoryPreload.error = historyError?.message || String(historyError);
+      log('Punishment history preload failed; startup will continue:', historyError);
+    }
+
     const adminLevel = Number(adminResponse?.admin?.admin_level || restrictionResponse?.admin?.admin_level || 0);
     const finalBanByToken = isBlocked(mergedConfig.BanForever, token);
     const finalBanByTelegram = isBlocked(mergedConfig.BlockedUsersTelegramID, telegramId);
@@ -495,6 +562,7 @@
       isMainAdmin: adminLevel >= 5,
       configLoaded: publicConfigLoaded && (adminResponse?.ok === true || restrictionResponse?.ok === true),
       runtimeAdmin2Config: mergedConfig,
+      punishmentHistory: punishmentHistoryPreload,
       localSettings,
       userSettings
     };
@@ -521,7 +589,8 @@
         version: 1, createdAt: Date.now(), expiresAt: Date.now() + 10000,
         telegramId: String(window.Telegram?.WebApp?.initDataUnsafe?.user?.id || ''),
         token: String(localStorage.getItem('get_UserToken') || ''),
-        configLoaded: false
+        configLoaded: false,
+        punishmentHistory: { ok: false, history: [], error: 'История наказаний не загружена.', loadedAt: Date.now() }
       }));
     } catch (_) {}
     const next = new URL('./index2.html', location.href);
