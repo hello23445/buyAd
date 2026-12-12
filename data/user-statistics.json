@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T15:19:51.342Z",
+  "updatedAt": "2026-12-12T15:20:34.547Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -445,6 +445,30 @@
           "reason": "2.5",
           "adminName": "Главный администратор",
           "adminNameHidden": false,
+          "adminLevel": 0
+        },
+        {
+          "id": "warning:warn_1797088831954_0_u33az",
+          "kind": "warning",
+          "identifier": "7654234598",
+          "identifierType": "telegram_id",
+          "issuedAt": "2026-12-12T15:20:31.954Z",
+          "expiresAt": "2026-12-14T15:20:31.954Z",
+          "reason": "gh",
+          "adminName": "",
+          "adminNameHidden": true,
+          "adminLevel": 0
+        },
+        {
+          "id": "warning:warn_1797088831954_1_5dynr",
+          "kind": "warning",
+          "identifier": "7654234598",
+          "identifierType": "telegram_id",
+          "issuedAt": "2026-12-12T15:20:31.955Z",
+          "expiresAt": "2026-12-16T15:20:31.954Z",
+          "reason": "gh",
+          "adminName": "",
+          "adminNameHidden": true,
           "adminLevel": 0
         }
       ],
