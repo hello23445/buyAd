@@ -2,7 +2,6 @@
 (() => {
   'use strict';
 
-  const HISTORY_DAYS = 62;
   const state = {
     category: 'all',
     status: 'all',
@@ -50,7 +49,7 @@
   function typeOf(row) {
     if (row.type) return String(row.type);
     if (row.sourceList === 'UserWarnings') return 'warning';
-    if (row.sourceList === 'BlockCreateAds') return row.targetType === 'ip' ? 'ip_ban' : 'ads_restriction';
+    if (row.sourceList === 'BlockCreateAds') return 'ads_restriction';
     if (row.sourceList === 'BlockedUsersIPadresses') return 'ip_ban';
     if (row.sourceList === 'BanForever' || row.sourceList === 'BlockedUsersTelegramID') return 'account_ban';
     return 'other';
@@ -86,7 +85,7 @@
   function categoryMatches(row) {
     const type = typeOf(row);
     switch (state.category) {
-      case 'blocks': return type !== 'warning' && type !== 'other';
+      case 'blocks': return type !== 'warning';
       case 'account': return type === 'account_ban';
       case 'warnings': return type === 'warning';
       case 'ads': return type === 'ads_restriction';
@@ -234,10 +233,10 @@
         ? tx('IP-адрес', 'IP address')
         : tx('Токен', 'Token');
     const identity = row.targetIdentifier || row.targetToken || row.targetTelegramId || row.targetIp || '';
-    const duration = row.durationDays == null || row.durationDays === ''
-      ? tx('Бессрочно', 'Indefinite')
-      : String(row.durationDays) + ' ' + tx('дн.', 'days');
     const expiry = row.expiresAt || row.removeAt || row.lockUntil;
+    const duration = row.durationDays == null || row.durationDays === ''
+      ? (expiry ? tx('До указанной даты', 'Until the listed date') : tx('Бессрочно', 'Indefinite'))
+      : String(row.durationDays) + ' ' + tx('дн.', 'days');
     const adminName = row.adminNameHidden
       ? tx('Скрыто администратором', 'Hidden by administrator')
       : (row.adminName || tx('Не указан', 'Not provided'));
