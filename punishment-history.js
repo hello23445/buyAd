@@ -306,12 +306,12 @@
     } else if (!active) {
       lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Статус', 'Status')) + '</span><strong>' + escapeHtml(tx('Срок действия истёк', 'The restriction has expired')) + '</strong></div>');
     }
-    const appealSubmitted = !!state.appealInfo && appealMatchesRow(state.appealInfo, row);
+    const appealSubmitted = type !== 'warning' && !!state.appealInfo && appealMatchesRow(state.appealInfo, row);
     const actions = active
       ? '<div class="punishment-history__actions">' +
-          (appealSubmitted
+          (type !== 'warning' ? (appealSubmitted
             ? '<button type="button" class="btn btn--primary punishment-history__appeal-info" data-appeal-id="' + escapeHtml(row.id || row.warningId || '') + '">' + escapeHtml(tx('Информация о апелляции', 'Appeal information')) + '</button>'
-            : '<button type="button" class="btn btn--primary punishment-history__appeal" data-appeal-id="' + escapeHtml(row.id || row.warningId || '') + '">' + escapeHtml(tx('Подать апелляцию', 'Submit an appeal')) + '</button>') +
+            : '<button type="button" class="btn btn--primary punishment-history__appeal" data-appeal-id="' + escapeHtml(row.id || row.warningId || '') + '">' + escapeHtml(tx('Подать апелляцию', 'Submit an appeal')) + '</button>') : '') +
           (type === 'warning' && row.warningId
             ? '<button type="button" class="btn btn--ghost punishment-history__remove-warning" data-warning-id="' + escapeHtml(row.warningId) + '">' + escapeHtml(tx('Удалить предупреждение за 250💎', 'Remove warning for 250💎')) + '</button>'
             : '') +
@@ -490,6 +490,7 @@
   }
 
   function openAppealModal(row) {
+    if (!row || typeOf(row) === 'warning') return;
     const body = document.createElement('div');
     body.className = 'stack-sm';
     const hint = document.createElement('p');
@@ -540,6 +541,7 @@
   }
 
   async function submitAppeal(row, explanation) {
+    if (!row || typeOf(row) === 'warning') return;
     const text = String(explanation || '').trim();
     const api = window.BuyAdPrivateData;
     if (!api || typeof api.call !== 'function') {
