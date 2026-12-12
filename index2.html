@@ -130,37 +130,51 @@
       </div>
     </section>
     <!-- BLOCKED SCREEN -->
-    <section id="screen-blocked" class="screen screen--center" hidden>
-      <div class="card card--wide">
-        <div class="card__title" data-i18n="blockedTitle">Вы заблокированы</div>
-        <div class="card__subtitle" data-i18n="blockedSubtitle">You have been blocked</div>
-        <div id="blocked-reason" class="card__subtitle" hidden></div>
-        <div id="blocked-duration" class="card__subtitle" hidden></div>
-        <div id="blocked-by-admin" class="card__subtitle" hidden></div>
-        <a id="btn-support" class="btn btn--primary btn--full" href="https://t.me/Clickerstart_bot" target="_blank" rel="noopener noreferrer" data-i18n="supportBtn">Служба поддержки / Support</a>
-        <button id="btn-blocked-rules" class="btn btn--ghost btn--full" type="button" data-i18n="btnRules">Правила приложения</button>
-        <div class="field">
-          <div class="field__label" data-i18n="tokenTitle">Ваш токен / Your token</div>
-          <div class="tokenbox">
-            <code id="user-token-blocked">—</code>
-            <button id="btn-copy-token-blocked" class="btn btn--ghost" type="button">
-              <i class="fa-solid fa-copy"></i>
-              <span data-i18n="copy">Копировать / Copy</span>
-            </button>
+    <section id="screen-blocked" class="screen screen--center blocked-screen" hidden>
+      <div class="card card--wide blocked-card">
+        <div class="blocked-hero">
+          <div class="blocked-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></div>
+          <div class="blocked-eyebrow" data-i18n="blockedEyebrow">ОГРАНИЧЕНИЕ ДОСТУПА</div>
+          <div class="card__title blocked-title" data-i18n="blockedTitle">Доступ к приложению ограничен</div>
+          <div class="card__subtitle blocked-subtitle" data-i18n="blockedSubtitle">Вы не можете пользоваться приложением</div>
+        </div>
+        <div class="blocked-details">
+          <div class="blocked-detail-row" id="blocked-type-row"><span data-i18n="blockedTypeLabel">Тип ограничения</span><strong id="blocked-type">—</strong></div>
+          <div class="blocked-detail-row" id="blocked-duration-row"><span data-i18n="blockedDurationLabel">Срок действия</span><strong id="blocked-duration">—</strong></div>
+          <div class="blocked-detail-row" id="blocked-issued-row" hidden><span data-i18n="blockedIssuedLabel">Дата применения</span><strong id="blocked-issued">—</strong></div>
+          <div class="blocked-detail-row" id="blocked-expires-row" hidden><span data-i18n="blockedExpiresLabel">Дата окончания</span><strong id="blocked-expires">—</strong></div>
+          <div class="blocked-detail-row" id="blocked-by-admin-row" hidden><span data-i18n="blockedByLabel">Кем применено</span><strong id="blocked-by-admin">—</strong></div>
+          <div class="blocked-reason-box" id="blocked-reason-box" hidden>
+            <div class="blocked-reason-title"><i class="fa-solid fa-circle-info"></i><span data-i18n="blockedReasonLabel">Причина ограничения</span></div>
+            <div id="blocked-reason"></div>
           </div>
         </div>
-        <div class="field" id="blocked-telegram-id-field">
-          <div class="field__label" id="blocked-telegram-id-label" data-i18n="blockedTelegramIdLabel">Telegram ID пользователя</div>
-          <div class="tokenbox">
-            <code id="blocked-telegram-id-value">—</code>
-            <button id="btn-copy-telegram-id-blocked" class="btn btn--ghost" type="button">
-              <i class="fa-solid fa-copy"></i>
-              <span data-i18n="copy">Копировать / Copy</span>
-            </button>
+        <div class="blocked-guidance">
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+          <span data-i18n="blockedGuidance">Если вы считаете, что ограничение применено ошибочно, обратитесь в службу поддержки и укажите свой Telegram ID.</span>
+        </div>
+        <div class="blocked-actions">
+          <a id="btn-support" class="btn btn--primary btn--full" href="https://t.me/Clickerstart_bot" target="_blank" rel="noopener noreferrer" data-i18n="supportBtn">Служба поддержки</a>
+          <button id="btn-blocked-rules" class="btn btn--ghost btn--full" type="button" data-i18n="btnRules">Правила приложения</button>
+        </div>
+        <div class="blocked-identifiers">
+          <div class="field">
+            <div class="field__label" data-i18n="tokenTitle">Токен аккаунта</div>
+            <div class="tokenbox">
+              <code id="user-token-blocked">—</code>
+              <button id="btn-copy-token-blocked" class="btn btn--ghost" type="button"><i class="fa-solid fa-copy"></i><span data-i18n="copy">Копировать</span></button>
+            </div>
+          </div>
+          <div class="field" id="blocked-telegram-id-field">
+            <div class="field__label" id="blocked-telegram-id-label" data-i18n="blockedTelegramIdLabel">Telegram ID</div>
+            <div class="tokenbox">
+              <code id="blocked-telegram-id-value">—</code>
+              <button id="btn-copy-telegram-id-blocked" class="btn btn--ghost" type="button"><i class="fa-solid fa-copy"></i><span data-i18n="copy">Копировать</span></button>
+            </div>
           </div>
         </div>
-        <div class="field">
-          <div class="field__label" data-i18n="langSetting">Язык / Language</div>
+        <div class="blocked-language">
+          <div class="field__label" data-i18n="langSetting">Язык</div>
           <div class="btn-group" id="blocked-lang-buttons">
             <button type="button" class="seg" data-value="ru">Русский</button>
             <button type="button" class="seg" data-value="en">English</button>
