@@ -1674,6 +1674,12 @@ function openAppealModal() {
 }
 
 async function submitBlockedAppeal(explanation) {
+  explanation = String(explanation || '');
+  if (explanation.length > 500) {
+    const ru = (localStorage.getItem(LS.lang) || 'ru') === 'ru';
+    showToast(ru ? 'Объяснение не должно превышать 500 символов.' : 'The explanation must not exceed 500 characters.');
+    return;
+  }
   const lang = localStorage.getItem(LS.lang) || 'ru';
   const ru = lang === 'ru';
   const preloader = $('preloader');
@@ -1690,7 +1696,7 @@ async function submitBlockedAppeal(explanation) {
     const token = String(localStorage.getItem(LS.token) || '');
     const telegramId = String(tg?.initDataUnsafe?.user?.id || '');
     const result = await window.BuyAdPrivateData.call('submitAppeal', {
-      explanation: String(explanation || '').slice(0, 500),
+      explanation,
       userIp,
       userIPs: getSavedUserAPIs(),
       adsCount: localStorage.getItem('adsCount') ?? 'Не удалось получить',
