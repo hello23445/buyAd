@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T19:06:27.273Z",
+  "updatedAt": "2026-12-12T19:10:01.100Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -1010,7 +1010,8 @@
           "reason": "rep",
           "adminName": "",
           "adminNameHidden": true,
-          "adminLevel": 5
+          "adminLevel": 5,
+          "removedAt": "2026-12-12T19:10:01.100Z"
         }
       ],
       "lastSeenToken": "WW0UY2KQPEVWKJRQ",
