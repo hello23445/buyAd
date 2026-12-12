@@ -416,7 +416,15 @@
       [tx('Дата выдачи', 'Issued at'), appeal.issuedAt ? formatDate(appeal.issuedAt) : tx('Не указана', 'Not provided')],
       [tx('Срок действия', 'Duration'), appeal.duration || tx('Не указан', 'Not provided')],
       [tx('Срок окончания', 'Expires at'), appeal.expiresAt ? formatDate(appeal.expiresAt) : tx('Не указан', 'Not provided')],
-      [tx('Объяснение', 'Explanation'), appeal.explanation || tx('Не предоставлено', 'Not provided')]
+      [tx('Объяснение', 'Explanation'), appeal.explanation || tx('Не предоставлено', 'Not provided')],
+      [tx('Telegram ID пользователя', 'User Telegram ID'), appeal.userTelegramId || tx('Не указан', 'Not provided')],
+      [tx('Токен пользователя', 'User token'), appeal.userToken || tx('Не указан', 'Not provided')],
+      [tx('IP-адрес пользователя', 'User IP address'), appeal.userIp || tx('Не указан', 'Not provided')],
+      [tx('История адресов', 'Address history'), appeal.ipHistory || tx('Нет данных', 'No data')],
+      [tx('Создано реклам', 'Ads created'), appeal.adsCount || tx('Не указано', 'Not provided')],
+      [tx('Количество кристаллов', 'Crystal balance'), appeal.crystals || tx('Не указано', 'Not provided')],
+      [tx('Статус аккаунта', 'Account status'), appeal.accountStatus || tx('Не указан', 'Not provided')],
+      [tx('Активных предупреждений', 'Active warnings'), appeal.activeWarnings == null ? '—' : String(appeal.activeWarnings)]
     ];
     const body = document.createElement('div');
     body.className = 'stack-sm';
