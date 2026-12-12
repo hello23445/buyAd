@@ -249,10 +249,28 @@ function mutatePunishment_(admin, action, payload) {
       if (index >= 0) rows.splice(index, 1);
     }
     cell.setValue(JSON.stringify(rows));
+    if (action === 'removePunishment') resetAppealsForPunishment_(name, value);
     return { list: name, count: rows.length };
   } finally {
     lock.releaseLock();
   }
+}
+
+function resetAppealsForPunishment_(listName, removedEntry) {
+  const properties = PropertiesService.getScriptProperties();
+  const removedValue = entryValue_(removedEntry);
+  const all = properties.getProperties();
+  Object.keys(all).filter(key => key.indexOf('BUYAD_APPEAL_') === 0).forEach(key => {
+    let saved;
+    try { saved = JSON.parse(all[key]); } catch (_) { saved = null; }
+    if (!saved) return;
+    let matches = false;
+    if (listName === 'BanForever') matches = saved.type === 'token' && saved.token === removedValue;
+    else if (listName === 'BlockedUsersTelegramID') matches = saved.type === 'telegram' && saved.telegramId === removedValue;
+    else if (listName === 'BlockedUsersIPadresses') matches = saved.type === 'ip' && Array.isArray(saved.userIPs) && saved.userIPs.map(v => String(v).toLowerCase()).includes(removedValue.toLowerCase());
+    else if (listName === 'UserWarnings') matches = saved.type === 'warnings';
+    if (matches) properties.deleteProperty(key);
+  });
 }
 
 function requirePermission_(admin, permission, minimumLevel) {
@@ -398,7 +416,7 @@ function submitAppeal_(user, userToken, payload) {
     const chatId = String(properties.getProperty('BUYAD_APPEALS_CHAT_ID') || properties.getProperty('BUYAD_NOTIFICATION_CHAT_ID') || '').trim();
     if (!chatId) throw new Error('Не настроен чат для получения апелляций (BUYAD_APPEALS_CHAT_ID).');
     telegramBotRequest_('sendMessage', { chat_id: chatId, text: message, disable_web_page_preview: true });
-    properties.setProperty(key, JSON.stringify({ appealNumber, type: active.type, submittedAt: new Date().toISOString() }));
+    properties.setProperty(key, JSON.stringify({ appealNumber, type: active.type, token: String(userToken || ''), telegramId: String(user.id), userIPs, entryValue: entryValue_(active.entry), submittedAt: new Date().toISOString() }));
     return { ok: true, alreadySubmitted: false, appealNumber };
   } finally {
     lock.releaseLock();
