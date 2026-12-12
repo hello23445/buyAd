@@ -277,7 +277,7 @@ function mutatePunishment_(admin, action, payload) {
     }
     cell.setValue(JSON.stringify(rows));
     try {
-      if (index >= 0) updatePunishmentHistory_(name, action, value, admin);
+      if (action === 'updatePunishment' || index >= 0) updatePunishmentHistory_(name, action, value, admin);
     } catch (historyError) {
       cell.setValue(JSON.stringify(originalRows));
       throw new Error('Не удалось сохранить историю наказаний; изменение отменено: ' + String(historyError && historyError.message || historyError));
