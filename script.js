@@ -1661,9 +1661,9 @@ function openAppealInfoModal(info = readAppealInfo()) {
   body.style.display = 'grid';
   body.style.gap = '12px';
   const rows = [
-    ['<escape>✓</escape>', ru ? 'Статус' : 'Status', ru ? 'Апелляция подана' : 'Appeal submitted'],
-    ['<escape>🕒</escape>', ru ? 'Дата подачи' : 'Submitted', formatAppealSubmittedAt(info.submittedAt, lang)],
-    ['<escape>🔢</escape>', ru ? 'Номер апелляции' : 'Appeal number', String(info.appealNumber)]
+    ['✓', ru ? 'Статус' : 'Status', ru ? 'Апелляция подана' : 'Appeal submitted'],
+    ['🕒', ru ? 'Дата подачи' : 'Submitted', formatAppealSubmittedAt(info.submittedAt, lang)],
+    ['🔢', ru ? 'Номер апелляции' : 'Appeal number', String(info.appealNumber)]
   ];
   rows.forEach(([icon, label, value]) => {
     const row = document.createElement('div');
