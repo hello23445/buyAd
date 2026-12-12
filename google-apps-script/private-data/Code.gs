@@ -664,6 +664,25 @@ function submitAppeal_(user, userToken, payload) {
       const issuedMatch = !requested.issuedAt || !issued || issued === String(requested.issuedAt);
       return (idMatch || identifierMatch) && reasonMatch && issuedMatch;
     }) : null;
+    // Some old history rows have a generated history UUID instead of the original
+    // warning ID. In that case resolve against the authenticated user's live warning.
+    if (!active && requestedSource === 'UserWarnings') {
+      const now = Date.now();
+      const userWarnings = warningRows.filter(entry => {
+        const value = entry && typeof entry === 'object' ? entry : {};
+        const belongsToUser =
+          (userToken && String(value.token || '') === String(userToken)) ||
+          (user && user.id && String(value.telegramId || '') === String(user.id));
+        if (!belongsToUser) return false;
+        const expiry = Date.parse(value.lockUntil || value.removeAt || '');
+        if (Number.isFinite(expiry) && expiry <= now) return false;
+        if (requested.reason && String(value.reason || value.reasonText || value.description || '') !== String(requested.reason)) return false;
+        const issued = String(value.issuedAt || value.timestamp || value.createdAt || '');
+        if (requested.issuedAt && issued && issued !== String(requested.issuedAt)) return false;
+        return true;
+      }).sort((a, b) => Date.parse(b.issuedAt || b.timestamp || b.createdAt || 0) - Date.parse(a.issuedAt || a.timestamp || a.createdAt || 0));
+      if (userWarnings.length) active = { type: 'warning', sourceList: 'UserWarnings', label: 'Предупреждение', entry: userWarnings[0] };
+    }
     if (active) active = { ...active };
     if (!active && !requestedSource) {
       active = [
@@ -676,7 +695,7 @@ function submitAppeal_(user, userToken, payload) {
     const key = 'BUYAD_APPEAL_' + String(user.id);
     if (!active) {
       properties.deleteProperty(key);
-      throw new Error('Активное наказание не найдено. Подать апелляцию можно только при действующей блокировке.');
+      throw new Error('Не удалось подтвердить это активное наказание. Обновите список наказаний и попробуйте снова.');
     }
     // Keep one appeal per конкретное наказание, not per user forever.
     // If an old punishment was removed and a new one was issued, its fingerprint
