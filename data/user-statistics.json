@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T12:03:19.271Z",
+  "updatedAt": "2026-12-12T12:03:55.679Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -853,6 +853,17 @@
           "adminName": "",
           "adminNameHidden": true,
           "adminLevel": 0
+        },
+        {
+          "id": "removed:account_ban:WW0UY2KQPEVWKJRQ:1797077035679",
+          "kind": "account_ban",
+          "identifier": "WW0UY2KQPEVWKJRQ",
+          "identifierType": "token",
+          "issuedAt": "",
+          "removedAt": "2026-12-12T12:03:55.679Z",
+          "reason": "",
+          "adminName": "",
+          "adminNameHidden": true
         }
       ],
       "lastSeenToken": "WW0UY2KQPEVWKJRQ",
