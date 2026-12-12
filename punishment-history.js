@@ -306,7 +306,7 @@
     } else if (!active) {
       lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Статус', 'Status')) + '</span><strong>' + escapeHtml(tx('Срок действия истёк', 'The restriction has expired')) + '</strong></div>');
     }
-    const appealSubmitted = type !== 'warning' && !!state.appealInfo && appealMatchesRow(state.appealInfo, row);
+    const appealSubmitted = type !== 'warning' && !!state.appealInfo && appealMatchesRow(state.appealInfo, row) && appealCooldownActive(state.appealInfo);
     const actions = active
       ? '<div class="punishment-history__actions">' +
           (type !== 'warning' ? (appealSubmitted
@@ -360,6 +360,11 @@
       return;
     }
     list.innerHTML = visible.map(recordCard).join('');
+  }
+
+  function appealCooldownActive(appeal) {
+    const submittedAt = Date.parse(appeal && appeal.submittedAt || '');
+    return !Number.isFinite(submittedAt) || Date.now() - submittedAt < 20 * 60 * 1000;
   }
 
   function appealMatchesRow(appeal, row) {
