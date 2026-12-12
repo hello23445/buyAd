@@ -1678,12 +1678,19 @@ function openAppealInfoModal(info = readAppealInfo()) {
     title.textContent = label;
     const text = document.createElement('strong');
     text.textContent = value;
+    // Allow users to select and copy the appeal status, submission date and number.
+    text.style.userSelect = 'text';
+    text.style.webkitUserSelect = 'text';
+    content.style.userSelect = 'text';
+    content.style.webkitUserSelect = 'text';
+    row.style.userSelect = 'text';
+    row.style.webkitUserSelect = 'text';
     content.append(title, text);
     row.append(iconEl, content);
     body.append(row);
   });
   openModal(ru ? 'Информация о моей апелляции' : 'My appeal information', body, [
-    { text: 'OK', class: 'btn btn--primary' }
+    { text: ru ? 'Закрыть' : 'Close', class: 'btn btn--primary' }
   ]);
 }
 
