@@ -313,7 +313,7 @@ function historyRecordFromEntry_(listName, entry, admin, useCurrentTime) {
   const type = listName === 'UserWarnings'
     ? 'warning'
     : listName === 'BlockCreateAds'
-      ? (targetType === 'ip' ? 'ip_ban' : 'ads_restriction')
+      ? 'ads_restriction'
       : listName === 'BlockedUsersIPadresses' || targetType === 'ip'
         ? 'ip_ban'
         : 'account_ban';
@@ -446,21 +446,27 @@ function getMyPunishmentHistory_(user, userToken, userIPs) {
 
 function syncMyWarningHistory_(user, userToken, payload) {
   const entries = Array.isArray(payload && payload.entries) ? payload.entries.slice(0, 100) : [];
-  const history = readPunishmentHistory_();
-  const signatures = new Set(history.map(historySignature_));
-  let added = 0;
-  entries.forEach(entry => {
-    if (!entry || typeof entry !== 'object') return;
-    const record = historyRecordFromEntry_('UserWarnings', entry, null, false);
-    if (!historyMatchesUser_(record, user, userToken, [])) return;
-    if (!record.warningId || signatures.has(historySignature_(record))) return;
-    record.legacyImported = true;
-    history.push(record);
-    signatures.add(historySignature_(record));
-    added++;
-  });
-  if (added) writePunishmentHistory_(history);
-  return { added };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const history = readPunishmentHistory_();
+    const signatures = new Set(history.map(historySignature_));
+    let added = 0;
+    entries.forEach(entry => {
+      if (!entry || typeof entry !== 'object') return;
+      const record = historyRecordFromEntry_('UserWarnings', entry, null, false);
+      if (!historyMatchesUser_(record, user, userToken, [])) return;
+      if (!record.warningId || signatures.has(historySignature_(record))) return;
+      record.legacyImported = true;
+      history.push(record);
+      signatures.add(historySignature_(record));
+      added++;
+    });
+    if (added) writePunishmentHistory_(history);
+    return { added };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function recordWarningHistory_(admin, payload) {
@@ -468,55 +474,67 @@ function recordWarningHistory_(admin, payload) {
   requirePermission_(admin, operation === 'remove' ? 'removeWarnings' : 'issueWarnings', 2);
   const entry = payload && payload.entry && typeof payload.entry === 'object' ? payload.entry : null;
   if (!entry || !entry.id) throw new Error('Не указана запись предупреждения.');
-  const history = readPunishmentHistory_();
-  const warningId = String(entry.id);
-  let row = history.find(item => String(item.warningId || item.id || '') === warningId);
-  if (operation === 'issue') {
-    if (!row) {
-      row = historyRecordFromEntry_('UserWarnings', entry, admin, false);
-      row.adminName = entry.adminNameHidden ? '' : String(entry.adminName || admin.admin_name || '');
-      row.adminNameHidden = entry.adminNameHidden === true;
-      row.adminTelegramId = String(entry.adminTelegramId || admin.telegram_id || '');
-      row.issuedByTelegramId = row.adminTelegramId;
-      history.push(row);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const history = readPunishmentHistory_();
+    const warningId = String(entry.id);
+    let row = history.find(item => String(item.warningId || item.id || '') === warningId);
+    if (operation === 'issue') {
+      if (!row) {
+        row = historyRecordFromEntry_('UserWarnings', entry, admin, false);
+        row.adminName = entry.adminNameHidden ? '' : String(entry.adminName || admin.admin_name || '');
+        row.adminNameHidden = entry.adminNameHidden === true;
+        row.adminTelegramId = String(entry.adminTelegramId || admin.telegram_id || '');
+        row.issuedByTelegramId = row.adminTelegramId;
+        history.push(row);
+        writePunishmentHistory_(history);
+      }
+      return { recorded: true, operation };
+    }
+    if (operation === 'remove') {
+      if (!row) {
+        row = historyRecordFromEntry_('UserWarnings', entry, admin, false);
+        row.adminName = entry.adminNameHidden ? '' : String(entry.adminName || admin.admin_name || '');
+        row.adminNameHidden = entry.adminNameHidden === true;
+        history.push(row);
+      }
+      row.removedAt = new Date().toISOString();
+      row.removedByTelegramId = String(admin.telegram_id || '');
+      row.removedByName = String(admin.admin_name || '');
+      row.removalReason = 'Снято администратором';
       writePunishmentHistory_(history);
+      return { recorded: true, operation };
     }
-    return { recorded: true, operation };
+    throw new Error('Неизвестная операция с историей предупреждений.');
+  } finally {
+    lock.releaseLock();
   }
-  if (operation === 'remove') {
-    if (!row) {
-      row = historyRecordFromEntry_('UserWarnings', entry, admin, false);
-      row.adminName = entry.adminNameHidden ? '' : String(entry.adminName || admin.admin_name || '');
-      row.adminNameHidden = entry.adminNameHidden === true;
-      history.push(row);
-    }
-    row.removedAt = new Date().toISOString();
-    row.removedByTelegramId = String(admin.telegram_id || '');
-    row.removedByName = String(admin.admin_name || '');
-    row.removalReason = 'Снято администратором';
-    writePunishmentHistory_(history);
-    return { recorded: true, operation };
-  }
-  throw new Error('Неизвестная операция с историей предупреждений.');
 }
 
 function syncOwnWarningRecord_(user, userToken, entry, removalReason) {
   if (!entry || typeof entry !== 'object' || !entry.id) throw new Error('Не указана запись предупреждения.');
   const record = historyRecordFromEntry_('UserWarnings', entry, null, false);
   if (!historyMatchesUser_(record, user, userToken, [])) throw new Error('Предупреждение не принадлежит этому аккаунту.');
-  const history = readPunishmentHistory_();
-  const warningId = String(entry.id);
-  let row = history.find(item => String(item.warningId || item.id || '') === warningId);
-  if (!row) {
-    row = record;
-    history.push(row);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const history = readPunishmentHistory_();
+    const warningId = String(entry.id);
+    let row = history.find(item => String(item.warningId || item.id || '') === warningId);
+    if (!row) {
+      row = record;
+      history.push(row);
+    }
+    row.removedAt = new Date().toISOString();
+    row.removedByTelegramId = String(user && user.id || '');
+    row.removedByName = '';
+    row.removalReason = String(removalReason || 'Снято пользователем');
+    writePunishmentHistory_(history);
+    return { recorded: true };
+  } finally {
+    lock.releaseLock();
   }
-  row.removedAt = new Date().toISOString();
-  row.removedByTelegramId = String(user && user.id || '');
-  row.removedByName = '';
-  row.removalReason = String(removalReason || 'Снято пользователем');
-  writePunishmentHistory_(history);
-  return { recorded: true };
 }
 
 function removeMyWarningHistory_(user, userToken, payload) {
