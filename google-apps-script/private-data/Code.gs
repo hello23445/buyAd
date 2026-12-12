@@ -746,10 +746,16 @@ function submitAppeal_(user, userToken, payload) {
       let saved;
       try { saved = JSON.parse(existing); } catch (_) { saved = null; }
       if (saved && saved.appealNumber && saved.punishmentSignature === punishmentSignature) {
-        return { ok: true, alreadySubmitted: true, appealNumber: saved.appealNumber, submittedAt: saved.submittedAt || '', appealInfo: saved.appealInfo || null };
+        const previousSubmittedAt = Date.parse(saved.submittedAt || '');
+        const cooldownMs = 20 * 60 * 1000;
+        const elapsedMs = Number.isFinite(previousSubmittedAt) ? Date.now() - previousSubmittedAt : 0;
+        if (elapsedMs < cooldownMs) {
+          const remainingMinutes = Math.max(1, Math.ceil((cooldownMs - Math.max(0, elapsedMs)) / 60000));
+          throw new Error('Повторно подать апелляцию на это наказание можно через ' + remainingMinutes + ' мин. после предыдущей подачи.');
+        }
       }
-      // A different active punishment starts a new appeal cycle.
-      properties.deleteProperty(key);
+      // A different punishment, or the same punishment after the 20-minute cooldown,
+      // can start a new appeal cycle.
     }
 
     const appealNumber = String(Math.floor(1111 + Math.random() * (99999999 - 1111 + 1)));
