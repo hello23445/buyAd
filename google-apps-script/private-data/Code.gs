@@ -144,7 +144,10 @@ function getMyRestrictions_(user, userToken, userIPs) {
     );
     // The root administrator is exempt from IP bans, even when their current
     // address is shared with or matches an IP present in the ban list.
-    const ipMatch = !isMainAdmin && listName === 'BlockedUsersIPadresses' && (
+    const isIpRestriction = listName === 'BlockedUsersIPadresses' ||
+      (listName === 'BlockCreateAds' && entry && typeof entry === 'object' &&
+        (String(entry.type || '').toLowerCase() === 'ip' || !!entry.ip));
+    const ipMatch = !isMainAdmin && isIpRestriction && (
       ipSet.has(value.toLowerCase()) ||
       (entry && typeof entry === 'object' && ipSet.has(String(entry.ip || '').trim().toLowerCase()))
     );
