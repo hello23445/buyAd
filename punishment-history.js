@@ -400,7 +400,7 @@
       try { crystals = String(await window.BuyAdRefreshCrystals?.() ?? crystals); } catch (_) {}
       const warnings = window.BuyAdWarnings?.warningsFor?.(token(), telegramId()) || [];
       const selectedType = typeOf(row);
-      const status = selectedType === 'account_ban'
+      const status = selectedType === 'account_ban' || window.BuyAdWarnings?.isAccessLocked?.()
         ? tx('Заблокирован', 'Blocked')
         : selectedType === 'ads_restriction'
           ? tx('Ограничено создание/редактирование рекламы', 'Ad creation/editing restricted')
