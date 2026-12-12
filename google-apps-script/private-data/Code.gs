@@ -467,8 +467,12 @@ function resolveAdminName_(name, telegramId) {
     const sheetRaw = String(getSheet_().getRange(DATA_ROW, ADMIN_REGISTRY_COL).getDisplayValue() || '').trim();
     const registry = JSON.parse(propertyRaw || sheetRaw || '{}');
     const admins = Array.isArray(registry.admins) ? registry.admins : [];
-    const admin = admins.find(item => String(item.telegram_id || '').trim() === id);
-    return String(admin && (admin.admin_name || admin.name) || 'Не указано');
+    const admin = admins.find(item => {
+      const ids = [item.telegram_id, item.telegramId, item.admin_telegram_id, item.adminTelegramId, item.user_id, item.userId]
+        .filter(Boolean).map(value => String(value).trim());
+      return ids.includes(id);
+    });
+    return String(admin && (admin.admin_name || admin.adminName || admin.name || admin.full_name || admin.fullName) || 'Не указано');
   } catch (_) {
     return 'Не указано';
   }
