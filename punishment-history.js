@@ -200,6 +200,25 @@
       if (button.dataset.filterGroup === 'status') state.status = button.dataset.filterValue;
       render();
     });
+    list.addEventListener('click', event => {
+      const appealButton = event.target.closest('.punishment-history__appeal');
+      if (appealButton) {
+        const row = state.records.find(item => String(item.id || item.warningId || '') === String(appealButton.dataset.appealId || ''));
+        if (row) openAppealModal(row);
+        return;
+      }
+      const removeButton = event.target.closest('.punishment-history__remove-warning');
+      if (removeButton) {
+        const purchase = window.BuyAdWarnings?.purchaseWarningRemoval;
+        if (typeof purchase !== 'function') {
+          window.openModal?.(tx('Удаление недоступно', 'Removal unavailable'), tx('Обновите приложение и попробуйте снова.', 'Update the app and try again.'));
+          return;
+        }
+        purchase(removeButton.dataset.warningId).catch(error => {
+          window.openModal?.(tx('Ошибка удаления', 'Removal error'), error?.message || String(error));
+        });
+      }
+    });
     applyLanguage();
   }
 
@@ -279,6 +298,14 @@
     } else if (!active) {
       lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Статус', 'Status')) + '</span><strong>' + escapeHtml(tx('Срок действия истёк', 'The restriction has expired')) + '</strong></div>');
     }
+    const actions = active
+      ? '<div class="punishment-history__actions">' +
+          '<button type="button" class="btn btn--primary punishment-history__appeal" data-appeal-id="' + escapeHtml(row.id || row.warningId || '') + '">' + escapeHtml(tx('Подать апелляцию', 'Submit an appeal')) + '</button>' +
+          (type === 'warning' && row.warningId
+            ? '<button type="button" class="btn btn--ghost punishment-history__remove-warning" data-warning-id="' + escapeHtml(row.warningId) + '">' + escapeHtml(tx('Удалить предупреждение за 250💎', 'Remove warning for 250💎')) + '</button>'
+            : '') +
+        '</div>'
+      : '';
     return '<article class="card punishment-history__entry ' + (active ? 'is-active' : 'is-inactive') + '">' +
       '<div class="punishment-history__entry-head">' +
         '<div class="punishment-history__entry-title">' + escapeHtml(categoryLabel(type, row)) + '</div>' +
@@ -287,6 +314,7 @@
         '</span>' +
       '</div>' +
       '<div class="punishment-history__details">' + lines.join('') + '</div>' +
+      actions +
     '</article>';
   }
 
@@ -321,6 +349,99 @@
       return;
     }
     list.innerHTML = visible.map(recordCard).join('');
+  }
+
+  function openAppealModal(row) {
+    const body = document.createElement('div');
+    body.className = 'stack-sm';
+    const hint = document.createElement('p');
+    hint.className = 'hint';
+    hint.textContent = tx('Опишите обстоятельства и объясните, почему наказание следует пересмотреть. Максимум 500 символов.', 'Explain the circumstances and why the punishment should be reviewed. Maximum 500 characters.');
+    const textarea = document.createElement('textarea');
+    textarea.className = 'textarea';
+    textarea.rows = 5;
+    textarea.maxLength = 500;
+    textarea.placeholder = tx('Ваше объяснение…', 'Your explanation…');
+    const counter = document.createElement('div');
+    counter.className = 'hint';
+    counter.textContent = '0/500';
+    textarea.addEventListener('input', () => { counter.textContent = textarea.value.length + '/500'; });
+    body.append(hint, textarea, counter);
+    if (typeof window.openModal !== 'function') {
+      window.alert(tx('Окно апелляции недоступно.', 'Appeal dialog is unavailable.'));
+      return;
+    }
+    window.openModal(tx('Подать апелляцию', 'Submit an appeal'), body, [
+      { text: tx('Отмена', 'Cancel'), class: 'btn btn--ghost' },
+      { text: tx('Отправить', 'Send'), class: 'btn btn--primary', onClick: () => submitAppeal(row, textarea.value) }
+    ]);
+    textarea.focus();
+  }
+
+  async function submitAppeal(row, explanation) {
+    const text = String(explanation || '').trim();
+    if (!text) {
+      window.openModal?.(tx('Заполните объяснение', 'Explanation required'), tx('Напишите объяснение перед отправкой апелляции.', 'Please enter an explanation before submitting.'));
+      return;
+    }
+    const api = window.BuyAdPrivateData;
+    if (!api || typeof api.call !== 'function') {
+      window.openModal?.(tx('Ошибка отправки', 'Submission error'), tx('Приватный сервер недоступен.', 'Private server is unavailable.'));
+      return;
+    }
+    try {
+      const userIPs = typeof window.getSavedUserAPIs === 'function' ? window.getSavedUserAPIs() : (() => {
+        try { return JSON.parse(localStorage.getItem('userAPIs') || '[]'); } catch (_) { return []; }
+      })();
+      let userIp = '';
+      try { userIp = await window.getClientIp?.() || ''; } catch (_) {}
+      try { await window.updateAdsCount?.(); } catch (_) {}
+      let crystals = localStorage.getItem('crystals') || '0';
+      try { crystals = String(await window.BuyAdRefreshCrystals?.() ?? crystals); } catch (_) {}
+      const warnings = window.BuyAdWarnings?.warningsFor?.(token(), telegramId()) || [];
+      const selectedType = typeOf(row);
+      const status = selectedType === 'account_ban'
+        ? tx('Заблокирован', 'Blocked')
+        : selectedType === 'ads_restriction'
+          ? tx('Ограничено создание/редактирование рекламы', 'Ad creation/editing restricted')
+          : tx('Активен', 'Active');
+      const response = await api.call('submitAppeal', {
+        explanation: text,
+        punishment: {
+          id: row.id || row.warningId || '',
+          warningId: row.warningId || '',
+          sourceList: row.sourceList || '',
+          targetType: row.targetType || '',
+          targetIdentifier: row.targetIdentifier || '',
+          issuedAt: row.issuedAt || '',
+          reason: row.reason || ''
+        },
+        userIp,
+        userIPs,
+        adsCount: localStorage.getItem('adsCount') || '0',
+        crystals,
+        accountStatus: status,
+        activeWarnings: warnings.length
+      });
+      if (!response || response.ok !== true) throw new Error(response?.error || tx('Не удалось отправить апелляцию.', 'Could not submit appeal.'));
+      const result = response.result || response;
+      const info = document.createElement('div');
+      info.className = 'stack-sm';
+      const p = document.createElement('p');
+      p.textContent = result.alreadySubmitted
+        ? tx('Апелляция на это наказание уже подана.', 'An appeal for this punishment has already been submitted.')
+        : tx('Ваша апелляция успешно отправлена.', 'Your appeal has been submitted.');
+      const numberLine = document.createElement('p');
+      numberLine.textContent = tx('Номер апелляции: ', 'Appeal number: ') + (result.appealNumber || '—');
+      const dateLine = document.createElement('p');
+      dateLine.textContent = tx('Дата подачи: ', 'Submitted: ') + formatDate(result.submittedAt || new Date().toISOString());
+      info.append(p, numberLine, dateLine);
+      window.openModal?.(tx('Информация об апелляции', 'Appeal information'), info, [
+        { text: 'OK', class: 'btn btn--primary' }
+      ]);
+    } catch (error) {
+      window.openModal?.(tx('Ошибка отправки апелляции', 'Appeal submission failed'), error?.message || String(error));
+    }
   }
 
   function updateRefreshButton() {
@@ -447,6 +568,9 @@
       }
     }
     document.getElementById('settings-nav-punishments')?.addEventListener('click', () => open('all'));
+    window.addEventListener('buyad:punishment-history-refresh', () => {
+      if (screen && !screen.hidden) load(true);
+    });
     applyLanguage();
   }
 
