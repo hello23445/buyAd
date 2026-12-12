@@ -46,6 +46,7 @@ function doGet(e) {
         payload.userIPs = Array.isArray(parsedIPs) ? parsedIPs : [];
       } catch (_) { payload.userIPs = []; }
       payload.userIp = String(p.userIp || payload.userIp || '');
+      if (payload.userIp && !payload.userIPs.includes(payload.userIp)) payload.userIPs.push(payload.userIp);
       result = submitAppeal_(user, String(p.userToken || ''), payload);
     } else if (action === 'sendAdNotification') {
       const payload = JSON.parse(String(p.payload || '{}'));
