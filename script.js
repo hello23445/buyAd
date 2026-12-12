@@ -1707,9 +1707,9 @@ function openAppealInfoModal(info = readAppealInfo()) {
           temporary.remove();
           if (!copied) throw new Error('Copy failed');
         }
-        showToast(ru ? label + ' скопирован(а).' : label + ' copied.');
+        showToast(ru ? 'Скопировано' : 'Copied');
       } catch (_) {
-        showToast(ru ? 'Не удалось скопировать. Выделите текст вручную.' : 'Could not copy. Please select the text manually.');
+        showToast(ru ? 'Не скопировано' : 'Not copied');
       }
     });
     row.append(iconEl, content, copyButton);
