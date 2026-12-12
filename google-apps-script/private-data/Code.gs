@@ -385,13 +385,19 @@ function submitAppeal_(user, userToken, payload) {
     }
 
     const appealNumber = String(Math.floor(1111 + Math.random() * (99999999 - 1111 + 1)));
-    const reason = String(payload.explanation || '').slice(0, 500);
+    const reason = String(payload.explanation || '');
+    if (reason.length > 500) throw new Error('Объяснение не должно превышать 500 символов.');
     const entry = active.entry && typeof active.entry === 'object' ? active.entry : {};
     const hiddenAdmin = entry.adminNameHidden === true;
-    const adminName = hiddenAdmin ? 'Скрыто' : String(entry.adminName || entry.admin_name || entry.issuedBy || 'Не указано');
-    const duration = String(entry.duration || entry.period || entry.expiresIn || (entry.expiresAt ? 'До ' + entry.expiresAt : 'Навсегда'));
-    const issuedAt = String(entry.createdAt || entry.created_at || entry.issuedAt || entry.issued_at || entry.date || entry.timestamp || 'Не указана');
-    const expiresAt = String(entry.expiresAt || entry.expires_at || entry.until || 'Не указана');
+    const issuerId = String(entry.issuedByTelegramId || entry.issued_by_telegram_id || entry.adminTelegramId || entry.admin_telegram_id || (typeof entry.issuedBy === 'string' && /^\\d+$/.test(entry.issuedBy) ? entry.issuedBy : '') || '').trim();
+    const adminName = hiddenAdmin ? 'Скрыто' : resolveAdminName_(entry.adminName || entry.admin_name || entry.issuedByName || entry.issued_by_name || '', issuerId || (typeof entry.issuedBy === 'string' ? entry.issuedBy : ''));
+    const durationRaw = String(entry.duration || entry.period || entry.expiresIn || '');
+    const expiresRaw = entry.expiresAt || entry.expires_at || entry.until || '';
+    const isForever = /навсегда|forever|permanent/i.test(durationRaw) || /навсегда|forever|permanent/i.test(String(expiresRaw));
+    const duration = durationRaw || (isForever || !expiresRaw ? 'Навсегда' : 'До ' + formatAppealDate_(expiresRaw));
+    const issuedAtRaw = entry.createdAt || entry.created_at || entry.issuedAt || entry.issued_at || entry.date || entry.timestamp || '';
+    const issuedAt = issuedAtRaw ? formatAppealDate_(issuedAtRaw) : 'Не указана';
+    const expiresAt = isForever ? 'Навсегда' : (expiresRaw ? formatAppealDate_(expiresRaw) : 'Не указана');
     const reasonText = String(entry.reason || entry.reasonText || entry.description || 'Не указана');
     const warnings = warningRows.length;
     const userIp = String(payload.userIp || 'Не удалось определить');
@@ -403,9 +409,9 @@ function submitAppeal_(user, userToken, payload) {
       '📨 АПЕЛЛЯЦИЯ №' + appealNumber,
       '',
       '👤 Информация о пользователе:',
-      '1. Telegram ID пользователя: ' + user.id,
-      '2. Токен пользователя: ' + String(userToken || 'Не указан'),
-      '3. IP-адрес пользователя: ' + userIp,
+      '1. Telegram ID пользователя: <code>' + escapeTelegramHtml_(user.id) + '</code>',
+      '2. Токен пользователя: <code>' + escapeTelegramHtml_(userToken || 'Не указан') + '</code>',
+      '3. IP-адрес пользователя: <code>' + escapeTelegramHtml_(userIp) + '</code>',
       '4. История адресов пользователя: ' + ipHistory,
       '',
       '📊 Информация об аккаунте пользователя:',
@@ -415,24 +421,60 @@ function submitAppeal_(user, userToken, payload) {
       '4. Количество текущих предупреждений: ' + warnings,
       '',
       '🔒 Информация о блокировке:',
-      '1. Тип ограничения: ' + active.type,
+      '1. Тип ограничения: ' + active.label.replace(/^Забанен по /, '').replace(/^Забанен /, ''),
       '2. Срок действия: ' + duration,
       '3. Дата применения: ' + issuedAt,
       '4. Дата окончания: ' + expiresAt,
-      '5. Выдал: ' + adminName,
-      '6. Причина: ' + reasonText,
-      '7. Объяснение пользователя: ' + (reason || 'Не предоставлено'),
+      '5. Выдал: ' + escapeTelegramHtml_(adminName),
+      '6. Причина: ' + escapeTelegramHtml_(reasonText),
+      '7. Объяснение пользователя: ' + escapeTelegramHtml_(reason || 'Не предоставлено'),
       '',
       '🕒 Дата подачи: ' + new Date().toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })
     ].join('\n');
     const chatId = String(properties.getProperty('BUYAD_APPEALS_CHAT_ID') || properties.getProperty('BUYAD_NOTIFICATION_CHAT_ID') || '').trim();
     if (!chatId) throw new Error('Не настроен чат для получения апелляций (BUYAD_APPEALS_CHAT_ID).');
-    telegramBotRequest_('sendMessage', { chat_id: chatId, text: message, disable_web_page_preview: true });
+    telegramBotRequest_('sendMessage', { chat_id: chatId, text: message, parse_mode: 'HTML', disable_web_page_preview: true });
     properties.setProperty(key, JSON.stringify({ appealNumber, type: active.type, punishmentSignature, token: String(userToken || ''), telegramId: String(user.id), userIPs, entryValue: entryValue_(active.entry), submittedAt: new Date().toISOString() }));
     return { ok: true, alreadySubmitted: false, appealNumber };
   } finally {
     lock.releaseLock();
   }
+}
+
+function escapeTelegramHtml_(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function resolveAdminName_(name, telegramId) {
+  const directName = String(name || '').trim();
+  if (directName && !/^\\d+$/.test(directName)) return directName;
+  const id = String(telegramId || directName || '').trim();
+  if (!id) return 'Не указано';
+  try {
+    const properties = PropertiesService.getScriptProperties();
+    const propertyRaw = String(properties.getProperty('BUYAD_ADMIN_REGISTRY_JSON') || '').trim();
+    const sheetRaw = String(getSheet_().getRange(DATA_ROW, ADMIN_REGISTRY_COL).getDisplayValue() || '').trim();
+    const registry = JSON.parse(propertyRaw || sheetRaw || '{}');
+    const admins = Array.isArray(registry.admins) ? registry.admins : [];
+    const admin = admins.find(item => String(item.telegram_id || '').trim() === id);
+    return String(admin && (admin.admin_name || admin.name) || 'Не указано');
+  } catch (_) {
+    return 'Не указано';
+  }
+}
+
+function formatAppealDate_(value) {
+  let date;
+  if (typeof value === 'number' || /^\\d{10,13}$/.test(String(value || '').trim())) {
+    let n = Number(value);
+    if (String(Math.trunc(n)).length === 10) n *= 1000;
+    date = new Date(n);
+  } else {
+    date = new Date(value);
+  }
+  if (isNaN(date.getTime())) return String(value);
+  return Utilities.formatDate(date, 'Europe/Moscow', 'dd.MM.yyyy, HH:mm:ss');
 }
 
 function createInvoiceLink_(user, payload) {
