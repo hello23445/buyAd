@@ -1408,7 +1408,7 @@ function isGasDisabled() {
 }
 
 function isPaymentsDisabled() {
-  return isRuntimeValue('Purchases2', 'no', '');
+  return isRuntimeValue('Purchases2', 'no', '') || localStorage.getItem('buyAdPaymentsStatus') === 'disabled';
 }
 
 function isEditingDisabledGlobally() {
