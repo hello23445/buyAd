@@ -378,7 +378,7 @@ function submitAppeal_(user, userToken, payload) {
       let saved;
       try { saved = JSON.parse(existing); } catch (_) { saved = null; }
       if (saved && saved.appealNumber && saved.punishmentSignature === punishmentSignature) {
-        return { ok: true, alreadySubmitted: true, appealNumber: saved.appealNumber };
+        return { ok: true, alreadySubmitted: true, appealNumber: saved.appealNumber, submittedAt: saved.submittedAt || '' };
       }
       // A different active punishment starts a new appeal cycle.
       properties.deleteProperty(key);
@@ -435,7 +435,7 @@ function submitAppeal_(user, userToken, payload) {
     if (!chatId) throw new Error('Не настроен чат для получения апелляций (BUYAD_APPEALS_CHAT_ID).');
     telegramBotRequest_('sendMessage', { chat_id: chatId, text: message, parse_mode: 'HTML', disable_web_page_preview: true });
     properties.setProperty(key, JSON.stringify({ appealNumber, type: active.type, punishmentSignature, token: String(userToken || ''), telegramId: String(user.id), userIPs, entryValue: entryValue_(active.entry), submittedAt: new Date().toISOString() }));
-    return { ok: true, alreadySubmitted: false, appealNumber };
+    return { ok: true, alreadySubmitted: false, appealNumber, submittedAt: new Date().toISOString() };
   } finally {
     lock.releaseLock();
   }
