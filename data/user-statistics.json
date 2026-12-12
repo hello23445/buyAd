@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T20:29:08.001Z",
+  "updatedAt": "2026-12-12T20:32:31.189Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -1401,7 +1401,21 @@
       "registeredAt": "2026-12-10T10:01:36.422Z",
       "lastLoginAt": "2026-12-10T10:01:36.422Z",
       "loginCount": 1,
-      "punishments": [],
+      "punishments": [
+        {
+          "id": "account_ban:7517938249:1797107551189",
+          "kind": "account_ban",
+          "identifier": "7517938249",
+          "identifierType": "telegram_id",
+          "issuedAt": "2026-12-12T20:32:31.189Z",
+          "expiresAt": "",
+          "durationDays": null,
+          "reason": "bot",
+          "adminName": "",
+          "adminNameHidden": true,
+          "adminLevel": 5
+        }
+      ],
       "lastSeenToken": "O0ZD1GPNA4VXECLY"
     },
     "local:ip:83.94.67.36": {
