@@ -26,7 +26,7 @@ function doGet(e) {
     // Read-only restriction checks and user appeal submission may happen after
     // the Mini App has remained open for a while. Keep signature verification,
     // but allow these non-admin actions a longer freshness window.
-    const initDataMaxAge = ['getMyRestrictions', 'getMyPunishmentHistory', 'syncMyWarningHistory', 'removeMyWarningHistory', 'submitAppeal'].includes(action) ? 86400 : 3600;
+    const initDataMaxAge = ['getMyRestrictions', 'getMyPunishmentHistory', 'syncMyWarningHistory', 'removeMyWarningHistory', 'recordWarningHistory', 'submitAppeal'].includes(action) ? 86400 : 3600;
     const user = verifyTelegramInitData_(initData, initDataMaxAge);
     if (action === 'getMyRestrictions') {
       let userIPs = [];
