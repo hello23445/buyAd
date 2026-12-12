@@ -1636,6 +1636,95 @@ let specialModalType = null;
 let currentUserIpBlocked = false;
 let currentBlockedDetails = null;
 
+function openAppealModal() {
+  const lang = localStorage.getItem(LS.lang) || 'ru';
+  const ru = lang === 'ru';
+  const body = document.createElement('div');
+  const description = document.createElement('p');
+  description.textContent = ru
+    ? 'Подробно опишите ситуацию, если хотите. Это необязательно; максимум 500 символов.'
+    : 'Describe the situation in detail if you wish. This is optional; maximum 500 characters.';
+  const privacy = document.createElement('p');
+  privacy.className = 'muted';
+  privacy.textContent = ru
+    ? 'При отправке также будут переданы Telegram ID, токен, текущий IP и история IP, статистика аккаунта и сведения о блокировке.'
+    : 'The submission also includes your Telegram ID, account token, current and historical IP addresses, account statistics, and restriction details.';
+  const textarea = document.createElement('textarea');
+  textarea.id = 'appeal-explanation';
+  textarea.maxLength = 500;
+  textarea.rows = 5;
+  textarea.style.width = '100%';
+  textarea.style.boxSizing = 'border-box';
+  textarea.placeholder = ru ? 'Ваше объяснение (необязательно)…' : 'Your explanation (optional)…';
+  const counter = document.createElement('div');
+  counter.className = 'muted';
+  counter.style.textAlign = 'right';
+  counter.textContent = '0/500';
+  textarea.addEventListener('input', () => { counter.textContent = textarea.value.length + '/500'; });
+  body.append(description, privacy, textarea, counter);
+  openModal(
+    ru ? 'Подать апелляцию' : 'Submit an appeal',
+    body,
+    [
+      { text: ru ? 'Отмена' : 'Cancel', class: 'btn btn--ghost' },
+      { text: ru ? 'Отправить' : 'Submit', class: 'btn btn--primary', onClick: () => submitBlockedAppeal(textarea.value) }
+    ]
+  );
+  setTimeout(() => textarea.focus(), 0);
+}
+
+async function submitBlockedAppeal(explanation) {
+  const lang = localStorage.getItem(LS.lang) || 'ru';
+  const ru = lang === 'ru';
+  const preloader = $('preloader');
+  const preloaderText = preloader?.querySelector('.preloader__text');
+  const submitButton = $('btn-submit-appeal');
+  if (submitButton) submitButton.disabled = true;
+  if (preloader) {
+    if (preloaderText) preloaderText.textContent = ru ? 'Подача апелляции…' : 'Submitting appeal…';
+    preloader.hidden = false;
+    preloader.style.display = 'flex';
+  }
+  try {
+    const userIp = cachedClientIp || await getClientIp() || '';
+    const token = String(localStorage.getItem(LS.token) || '');
+    const telegramId = String(tg?.initDataUnsafe?.user?.id || '');
+    const result = await window.BuyAdPrivateData.call('submitAppeal', {
+      explanation: String(explanation || '').slice(0, 500),
+      userIp,
+      userIPs: getSavedUserAPIs(),
+      adsCount: localStorage.getItem('adsCount') ?? 'Не удалось получить',
+      crystals: localStorage.getItem('crystals') ?? 'Не удалось получить',
+      warningsCount: runtimeArray('UserWarnings', []).length,
+      blockedType: currentBlockedDetails?.type || '',
+      blockedEntry: currentBlockedDetails?.entry || null,
+      telegramId
+    });
+    if (!result || result.ok !== true) throw new Error(result?.error || (ru ? 'Не удалось отправить апелляцию.' : 'Could not submit the appeal.'));
+    const appealNumber = String(result.appealNumber || '');
+    openModal(
+      ru ? 'Апелляция подана' : 'Appeal submitted',
+      (ru ? 'Номер вашей апелляции: ' : 'Your appeal number: ') + appealNumber,
+      [{ text: 'OK', class: 'btn btn--primary' }]
+    );
+    const button = $('btn-submit-appeal');
+    if (button) {
+      button.disabled = true;
+      button.textContent = ru ? 'Апелляция подана №' + appealNumber : 'Appeal submitted #' + appealNumber;
+    }
+  } catch (error) {
+    openModal(ru ? 'Ошибка отправки' : 'Submission error', String(error?.message || error), [
+      { text: ru ? 'Закрыть' : 'Close', class: 'btn btn--primary' }
+    ]);
+    if (submitButton) submitButton.disabled = false;
+  } finally {
+    if (preloader) {
+      preloader.hidden = true;
+      preloader.style.display = 'none';
+    }
+  }
+}
+
 function renderBlockedScreenDetails(lang = localStorage.getItem(LS.lang) || 'ru') {
   const details = currentBlockedDetails;
   if (!details) return;
@@ -1824,6 +1913,12 @@ async function applyRuntimeBlockings() {
           : null;
     currentBlockedDetails = { reason: punishmentReason, adminName: punishmentAdminName, entry: punishmentEntry, type: isIpBan ? 'ip' : isTelegramBan ? 'telegram' : 'token' };
     renderBlockedScreenDetails(lang);
+    const appealButton = $('btn-submit-appeal');
+    if (appealButton) {
+      appealButton.disabled = false;
+      appealButton.textContent = buyAdUiText('Подать апелляцию', 'Submit an appeal');
+      appealButton.onclick = openAppealModal;
+    }
     
     $('btn-copy-token-blocked').onclick = () => {
       copyTextCompat(token || '—').then(() => {
