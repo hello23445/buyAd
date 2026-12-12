@@ -2366,12 +2366,20 @@ async function showMainMenu(updateWhat = 'both', accessPrechecked = false) {
 
   // Show cached values immediately. Network refreshes must never delay the main menu.
   if (updateWhat === 'both' || updateWhat === 'ads') {
-    $('ads-count').textContent = buyAdUiText('Загрузка…', 'Loading…');
+    const cachedAdsCount = localStorage.getItem('adsCount');
+    $('ads-count').textContent = cachedAdsCount == null ? buyAdUiText('Загрузка…', 'Loading…') : formatNumber(Number(cachedAdsCount) || 0);
     updateAdsCount().catch(error => console.warn('Failed to refresh ads count:', error));
   }
   if (updateWhat === 'both' || updateWhat === 'crystals') {
-    $('crystals-count').textContent = buyAdUiText('Загрузка…', 'Loading…');
-    $('crystals-now').textContent = buyAdUiText('Загрузка…', 'Loading…');
+    const cachedCrystals = localStorage.getItem('crystals');
+    if (cachedCrystals != null) {
+      currentCrystals = Number(cachedCrystals) || 0;
+      $('crystals-count').textContent = formatNumber(currentCrystals);
+      $('crystals-now').textContent = formatNumber(currentCrystals);
+    } else {
+      $('crystals-count').textContent = buyAdUiText('Загрузка…', 'Loading…');
+      $('crystals-now').textContent = buyAdUiText('Загрузка…', 'Loading…');
+    }
     $('nav-crystals').disabled = false;
     fetchCrystals().then(crystals => {
       currentCrystals = crystals;
