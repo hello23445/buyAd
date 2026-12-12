@@ -55,13 +55,13 @@
     const source = String(row.sourceList || row.listName || row.source || '');
     if (source === 'UserWarnings') return 'warning';
     if (source === 'BlockCreateAds') return 'ads_restriction';
-    if (source === 'BlockedUsersIPadresses') return 'ip_ban';
+    if (source === 'BlockedUsersIPadresses') return 'account_ban';
     if (source === 'BanForever' || source === 'BlockedUsersTelegramID') return 'account_ban';
 
     const rawType = String(row.type || row.punishmentType || '').toLowerCase();
     if (['warning', 'userwarning', 'user_warnings'].includes(rawType)) return 'warning';
     if (['ads_restriction', 'blockcreateads', 'ads', 'ad_block'].includes(rawType)) return 'ads_restriction';
-    if (['ip_ban', 'ipban', 'ip_block', 'blockedusersipaddresses', 'blockedusersipadresses'].includes(rawType)) return 'ip_ban';
+    if (['ip_ban', 'ipban', 'ip_block', 'blockedusersipaddresses', 'blockedusersipadresses'].includes(rawType)) return 'account_ban';
     if (['account_ban', 'accountban', 'ban', 'banforever', 'blockeduserstelegramid', 'telegram_ban', 'token_ban'].includes(rawType)) return 'account_ban';
 
     // Some historical rows have no sourceList but retain target identifiers.
@@ -95,12 +95,14 @@
   function categoryLabel(type, row) {
     if (type === 'warning') return tx('Предупреждение', 'Warning');
     if (type === 'account_ban') {
+      if (row.sourceList === 'BlockedUsersIPadresses' || row.targetType === 'ip' || row.targetIp) {
+        return tx('Блокировка аккаунта по IP-адресу', 'Account block by IP address');
+      }
       return row.targetType === 'telegramId'
         ? tx('Блокировка аккаунта по Telegram ID', 'Account block by Telegram ID')
         : tx('Блокировка аккаунта по токену', 'Account block by token');
     }
     if (type === 'ads_restriction') return tx('Блокировка создания и редактирования реклам', 'Ad creation and editing restriction');
-    if (type === 'ip_ban') return tx('Блокировка по IP-адресу', 'IP address block');
     return tx('Другое наказание', 'Other restriction');
   }
 
@@ -228,7 +230,6 @@
       filterButton('category', 'account', tx('Блокировки аккаунта', 'Account blocks')),
       filterButton('category', 'warnings', tx('Предупреждения', 'Warnings')),
       filterButton('category', 'ads', tx('Блокировки реклам', 'Ad restrictions')),
-      filterButton('category', 'ip', tx('IP-блокировки', 'IP blocks')),
       filterButton('category', 'other', tx('Другие', 'Other'))
     ].join('');
     statusRoot.innerHTML = [
