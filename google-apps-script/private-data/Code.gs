@@ -365,11 +365,22 @@ function submitAppeal_(user, userToken, payload) {
       properties.deleteProperty(key);
       throw new Error('Активное наказание не найдено. Подать апелляцию можно только при действующей блокировке.');
     }
+    // Keep one appeal per конкретное наказание, not per user forever.
+    // If an old punishment was removed and a new one was issued, its fingerprint
+    // differs and the user may submit a new appeal even if stale state remains.
+    const punishmentSignature = Utilities.computeDigest(
+      Utilities.DigestAlgorithm.SHA_256,
+      active.type + '|' + JSON.stringify(active.entry),
+      Utilities.Charset.UTF_8
+    ).map(byte => ('0' + ((byte + 256) % 256).toString(16)).slice(-2)).join('');
     const existing = properties.getProperty(key);
     if (existing) {
       let saved;
       try { saved = JSON.parse(existing); } catch (_) { saved = null; }
-      if (saved && saved.appealNumber) return { ok: true, alreadySubmitted: true, appealNumber: saved.appealNumber };
+      if (saved && saved.appealNumber && saved.punishmentSignature === punishmentSignature) {
+        return { ok: true, alreadySubmitted: true, appealNumber: saved.appealNumber };
+      }
+      // A different active punishment starts a new appeal cycle.
       properties.deleteProperty(key);
     }
 
@@ -417,7 +428,7 @@ function submitAppeal_(user, userToken, payload) {
     const chatId = String(properties.getProperty('BUYAD_APPEALS_CHAT_ID') || properties.getProperty('BUYAD_NOTIFICATION_CHAT_ID') || '').trim();
     if (!chatId) throw new Error('Не настроен чат для получения апелляций (BUYAD_APPEALS_CHAT_ID).');
     telegramBotRequest_('sendMessage', { chat_id: chatId, text: message, disable_web_page_preview: true });
-    properties.setProperty(key, JSON.stringify({ appealNumber, type: active.type, token: String(userToken || ''), telegramId: String(user.id), userIPs, entryValue: entryValue_(active.entry), submittedAt: new Date().toISOString() }));
+    properties.setProperty(key, JSON.stringify({ appealNumber, type: active.type, punishmentSignature, token: String(userToken || ''), telegramId: String(user.id), userIPs, entryValue: entryValue_(active.entry), submittedAt: new Date().toISOString() }));
     return { ok: true, alreadySubmitted: false, appealNumber };
   } finally {
     lock.releaseLock();
