@@ -379,17 +379,32 @@
     textarea.focus();
   }
 
+  function showPunishmentOperationLoader(message) {
+    const overlay = document.createElement('div');
+    overlay.className = 'punishment-operation-loader';
+    overlay.setAttribute('role', 'status');
+    overlay.setAttribute('aria-live', 'polite');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.58);backdrop-filter:blur(3px);';
+    const panel = document.createElement('div');
+    panel.style.cssText = 'display:flex;align-items:center;gap:12px;padding:18px 22px;border-radius:16px;background:var(--card-bg, #20242b);color:var(--text-color, #fff);box-shadow:0 12px 40px rgba(0,0,0,.3);font:inherit;';
+    const spinner = document.createElement('i');
+    spinner.className = 'fa-solid fa-spinner fa-spin';
+    const label = document.createElement('span');
+    label.textContent = message || tx('Загрузка…', 'Loading…');
+    panel.append(spinner, label);
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+    return () => overlay.remove();
+  }
+
   async function submitAppeal(row, explanation) {
     const text = String(explanation || '').trim();
-    if (!text) {
-      window.openModal?.(tx('Заполните объяснение', 'Explanation required'), tx('Напишите объяснение перед отправкой апелляции.', 'Please enter an explanation before submitting.'));
-      return;
-    }
     const api = window.BuyAdPrivateData;
     if (!api || typeof api.call !== 'function') {
       window.openModal?.(tx('Ошибка отправки', 'Submission error'), tx('Приватный сервер недоступен.', 'Private server is unavailable.'));
       return;
     }
+    const hideLoader = showPunishmentOperationLoader(tx('Отправляем апелляцию…', 'Submitting appeal…'));
     try {
       const userIPs = typeof window.getSavedUserAPIs === 'function' ? window.getSavedUserAPIs() : (() => {
         try { return JSON.parse(localStorage.getItem('userAPIs') || '[]'); } catch (_) { return []; }
@@ -410,8 +425,8 @@
         explanation: text,
         punishment: {
           id: row.id || row.warningId || '',
-          warningId: row.warningId || '',
-          sourceList: row.sourceList || '',
+          warningId: row.warningId || (typeOf(row) === 'warning' ? row.id : ''),
+          sourceList: row.sourceList || (typeOf(row) === 'warning' ? 'UserWarnings' : ''),
           targetType: row.targetType || '',
           targetIdentifier: row.targetIdentifier || '',
           issuedAt: row.issuedAt || '',
@@ -442,6 +457,8 @@
       ]);
     } catch (error) {
       window.openModal?.(tx('Ошибка отправки апелляции', 'Appeal submission failed'), error?.message || String(error));
+    } finally {
+      hideLoader();
     }
   }
 
