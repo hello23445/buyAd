@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T18:40:33.574Z",
+  "updatedAt": "2026-12-12T18:49:52.879Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -522,8 +522,8 @@
       ],
       "firstSeenAt": "2026-11-05T10:23:48.001Z",
       "registeredAt": "2026-11-05T10:23:48.001Z",
-      "lastLoginAt": "2026-12-12T18:38:43.339Z",
-      "loginCount": 278,
+      "lastLoginAt": "2026-12-12T18:49:52.879Z",
+      "loginCount": 279,
       "punishments": [
         {
           "id": "warning:warn_1794296655196_0_kjl6o",
