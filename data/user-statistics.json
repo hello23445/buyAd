@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T11:49:54.380Z",
+  "updatedAt": "2026-12-12T11:54:50.460Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -1355,6 +1355,32 @@
           "adminNameHidden": true,
           "adminLevel": 5,
           "removedAt": "2026-12-12T11:43:21.384Z"
+        }
+      ]
+    },
+    "token:ZuZXFksewFKOsorE": {
+      "telegramId": "",
+      "fallbackId": "",
+      "tokens": [
+        "ZuZXFksewFKOsorE"
+      ],
+      "firstSeenAt": "2026-12-12T11:54:50.460Z",
+      "registeredAt": null,
+      "lastLoginAt": null,
+      "loginCount": 0,
+      "punishments": [
+        {
+          "id": "account_ban:ZuZXFksewFKOsorE:1797076490460",
+          "kind": "account_ban",
+          "identifier": "ZuZXFksewFKOsorE",
+          "identifierType": "token",
+          "issuedAt": "2026-12-12T11:54:50.460Z",
+          "expiresAt": "",
+          "durationDays": null,
+          "reason": "cheat",
+          "adminName": "",
+          "adminNameHidden": true,
+          "adminLevel": 5
         }
       ]
     }
