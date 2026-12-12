@@ -1,0 +1,393 @@
+/* BuyAd private punishment history UI. */
+(() => {
+  'use strict';
+
+  const HISTORY_DAYS = 62;
+  const state = {
+    category: 'all',
+    status: 'all',
+    records: [],
+    loading: false,
+    error: ''
+  };
+  let screen = null;
+  let list = null;
+  let filters = null;
+  let summary = null;
+  let statusLine = null;
+
+  const lang = () => localStorage.getItem('lang') === 'en' ? 'en' : 'ru';
+  const tx = (ru, en) => lang() === 'ru' ? ru : en;
+  const token = () => String(
+    localStorage.getItem('get_UserToken') ||
+    localStorage.getItem('token') ||
+    localStorage.getItem('userToken') || ''
+  );
+  const telegramId = () => String(window.Telegram?.WebApp?.initDataUnsafe?.user?.id || '');
+  const escapeHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+
+  function formatDate(value) {
+    const date = new Date(value);
+    if (!value || Number.isNaN(date.getTime())) return tx('Не указана', 'Not provided');
+    return date.toLocaleString(lang() === 'ru' ? 'ru-RU' : 'en-GB', {
+      day: '2-digit', month: 'long', year: 'numeric',
+      hour: '2-digit', minute: '2-digit'
+    });
+  }
+
+  function cutoffDate() {
+    const date = new Date();
+    const day = date.getDate();
+    date.setDate(1);
+    date.setMonth(date.getMonth() - 2);
+    const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    date.setDate(Math.min(day, lastDay));
+    return date;
+  }
+
+  function typeOf(row) {
+    if (row.type) return String(row.type);
+    if (row.sourceList === 'UserWarnings') return 'warning';
+    if (row.sourceList === 'BlockCreateAds') return row.targetType === 'ip' ? 'ip_ban' : 'ads_restriction';
+    if (row.sourceList === 'BlockedUsersIPadresses') return 'ip_ban';
+    if (row.sourceList === 'BanForever' || row.sourceList === 'BlockedUsersTelegramID') return 'account_ban';
+    return 'other';
+  }
+
+  function isActive(row) {
+    if (row.removedAt) return false;
+    const expiry = Date.parse(row.expiresAt || row.removeAt || row.lockUntil || '');
+    return !Number.isFinite(expiry) || expiry > Date.now();
+  }
+
+  function isInPeriod(row) {
+    const cutoff = cutoffDate().getTime();
+    const issued = Date.parse(row.issuedAt || row.timestamp || row.createdAt || '');
+    const removed = Date.parse(row.removedAt || '');
+    return (Number.isFinite(issued) && issued >= cutoff) ||
+      (Number.isFinite(removed) && removed >= cutoff) ||
+      (!Number.isFinite(issued) && isActive(row));
+  }
+
+  function categoryLabel(type, row) {
+    if (type === 'warning') return tx('Предупреждение', 'Warning');
+    if (type === 'account_ban') {
+      return row.targetType === 'telegramId'
+        ? tx('Блокировка аккаунта по Telegram ID', 'Account block by Telegram ID')
+        : tx('Блокировка аккаунта по токену', 'Account block by token');
+    }
+    if (type === 'ads_restriction') return tx('Блокировка создания и редактирования реклам', 'Ad creation and editing restriction');
+    if (type === 'ip_ban') return tx('Блокировка по IP-адресу', 'IP address block');
+    return tx('Другое наказание', 'Other restriction');
+  }
+
+  function categoryMatches(row) {
+    const type = typeOf(row);
+    switch (state.category) {
+      case 'blocks': return type !== 'warning' && type !== 'other';
+      case 'account': return type === 'account_ban';
+      case 'warnings': return type === 'warning';
+      case 'ads': return type === 'ads_restriction';
+      case 'ip': return type === 'ip_ban';
+      case 'other': return type === 'other';
+      default: return true;
+    }
+  }
+
+  function statusMatches(row) {
+    if (state.status === 'active') return isActive(row);
+    if (state.status === 'inactive') return !isActive(row);
+    return true;
+  }
+
+  function filterRecords() {
+    return state.records
+      .filter(isInPeriod)
+      .filter(categoryMatches)
+      .filter(statusMatches)
+      .sort((a, b) => {
+        const aTime = Date.parse(a.issuedAt || a.removedAt || 0) || 0;
+        const bTime = Date.parse(b.issuedAt || b.removedAt || 0) || 0;
+        return bTime - aTime;
+      });
+  }
+
+  function buildWarningFallback(row) {
+    return {
+      id: row.id || '',
+      warningId: row.id || '',
+      type: 'warning',
+      sourceList: 'UserWarnings',
+      targetType: row.token ? 'token' : 'telegramId',
+      targetIdentifier: row.token || row.telegramId || '',
+      targetToken: row.token || '',
+      targetTelegramId: row.telegramId || '',
+      reason: row.reason || '',
+      issuedAt: row.issuedAt || row.timestamp || row.createdAt || '',
+      expiresAt: row.lockUntil || row.removeAt || '',
+      durationDays: row.lockUntil ? 5 : 2,
+      count: row.count || '',
+      adminName: row.adminName || '',
+      adminNameHidden: row.adminNameHidden === true,
+      adminTelegramId: row.adminTelegramId || '',
+      removedAt: '',
+      removalReason: ''
+    };
+  }
+
+  function createScreen() {
+    if (screen || !document.querySelector('main')) return;
+    screen = document.createElement('section');
+    screen.id = 'screen-punishment-history';
+    screen.className = 'screen';
+    screen.hidden = true;
+    screen.innerHTML =
+      '<div class="stack">' +
+        '<div class="screen__head">' +
+          '<button class="back-btn" id="back-from-punishment-history" type="button" aria-label="Back"><i class="fa-solid fa-arrow-left"></i></button>' +
+          '<div class="screen__title" id="punishment-history-title"></div>' +
+          '<button id="refresh-punishment-history" class="btn btn--ghost" type="button"><i class="fa-solid fa-rotate"></i><span></span></button>' +
+        '</div>' +
+        '<div class="card punishment-history__intro">' +
+          '<div class="card__title" id="punishment-history-summary-title"></div>' +
+          '<div class="hint" id="punishment-history-description"></div>' +
+          '<div class="punishment-history__stats" id="punishment-history-summary"></div>' +
+        '</div>' +
+        '<div class="card punishment-history__filter-card">' +
+          '<div class="punishment-history__filter-heading" id="punishment-history-category-heading"></div>' +
+          '<div class="punishment-history__filters" id="punishment-history-category-filters"></div>' +
+          '<div class="punishment-history__filter-heading punishment-history__filter-heading--status" id="punishment-history-status-heading"></div>' +
+          '<div class="punishment-history__filters" id="punishment-history-status-filters"></div>' +
+        '</div>' +
+        '<div id="punishment-history-status-line" class="hint" role="status" aria-live="polite"></div>' +
+        '<div id="punishment-history-list" class="stack-sm"></div>' +
+      '</div>';
+    document.querySelector('main').appendChild(screen);
+    list = screen.querySelector('#punishment-history-list');
+    filters = screen.querySelector('.punishment-history__filter-card');
+    summary = screen.querySelector('#punishment-history-summary');
+    statusLine = screen.querySelector('#punishment-history-status-line');
+
+    screen.querySelector('#back-from-punishment-history').addEventListener('click', close);
+    screen.querySelector('#refresh-punishment-history').addEventListener('click', load);
+    filters.addEventListener('click', event => {
+      const button = event.target.closest('[data-filter-group][data-filter-value]');
+      if (!button) return;
+      if (button.dataset.filterGroup === 'category') state.category = button.dataset.filterValue;
+      if (button.dataset.filterGroup === 'status') state.status = button.dataset.filterValue;
+      render();
+    });
+    applyLanguage();
+  }
+
+  function filterButton(group, value, label) {
+    const selected = group === 'category' ? state.category === value : state.status === value;
+    return '<button type="button" class="punishment-history__filter' + (selected ? ' is-active' : '') +
+      '" data-filter-group="' + group + '" data-filter-value="' + value + '"' +
+      (selected ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' + escapeHtml(label) + '</button>';
+  }
+
+  function applyLanguage() {
+    const title = tx('Список наказаний за 2 месяца', 'Punishment history — 2 months');
+    const oldButton = document.querySelector('#settings-nav-warnings .menu__text');
+    const newButton = document.querySelector('#settings-nav-punishments .menu__text');
+    if (oldButton) oldButton.textContent = tx('Список предупреждений', 'Warning list');
+    if (newButton) newButton.textContent = title;
+    if (!screen) return;
+    screen.querySelector('#punishment-history-title').textContent = title;
+    screen.querySelector('#refresh-punishment-history span').textContent = tx('Обновить', 'Refresh');
+    screen.querySelector('#punishment-history-summary-title').textContent = tx('Ваша история ограничений', 'Your restriction history');
+    screen.querySelector('#punishment-history-description').textContent =
+      tx('Показаны наказания, выданные или завершённые за последние 2 календарных месяца. Действующие ограничения также остаются в списке.', 'Shows punishments issued or ended in the last 2 calendar months. Current restrictions remain visible too.');
+    screen.querySelector('#punishment-history-category-heading').textContent = tx('Категории', 'Categories');
+    screen.querySelector('#punishment-history-status-heading').textContent = tx('Статус', 'Status');
+    render();
+  }
+
+  function renderFilters() {
+    const categoryRoot = screen.querySelector('#punishment-history-category-filters');
+    const statusRoot = screen.querySelector('#punishment-history-status-filters');
+    categoryRoot.innerHTML = [
+      filterButton('category', 'all', tx('Все', 'All')),
+      filterButton('category', 'blocks', tx('Все блокировки', 'All blocks')),
+      filterButton('category', 'account', tx('Блокировки аккаунта', 'Account blocks')),
+      filterButton('category', 'warnings', tx('Предупреждения', 'Warnings')),
+      filterButton('category', 'ads', tx('Блокировки реклам', 'Ad restrictions')),
+      filterButton('category', 'ip', tx('IP-блокировки', 'IP blocks')),
+      filterButton('category', 'other', tx('Другие', 'Other'))
+    ].join('');
+    statusRoot.innerHTML = [
+      filterButton('status', 'all', tx('Все статусы', 'Any status')),
+      filterButton('status', 'active', tx('Активные', 'Active')),
+      filterButton('status', 'inactive', tx('Неактивные', 'Inactive'))
+    ].join('');
+  }
+
+  function recordCard(row) {
+    const type = typeOf(row);
+    const active = isActive(row);
+    const identityType = row.targetType === 'telegramId'
+      ? tx('Telegram ID', 'Telegram ID')
+      : row.targetType === 'ip'
+        ? tx('IP-адрес', 'IP address')
+        : tx('Токен', 'Token');
+    const identity = row.targetIdentifier || row.targetToken || row.targetTelegramId || row.targetIp || '';
+    const duration = row.durationDays == null || row.durationDays === ''
+      ? tx('Бессрочно', 'Indefinite')
+      : String(row.durationDays) + ' ' + tx('дн.', 'days');
+    const expiry = row.expiresAt || row.removeAt || row.lockUntil;
+    const adminName = row.adminNameHidden
+      ? tx('Скрыто администратором', 'Hidden by administrator')
+      : (row.adminName || tx('Не указан', 'Not provided'));
+    const reason = row.reason || tx('Не указана', 'Not specified');
+    const lines = [
+      '<div class="punishment-history__detail"><span>' + escapeHtml(tx('Выдано', 'Issued')) + '</span><strong>' + escapeHtml(formatDate(row.issuedAt)) + '</strong></div>',
+      '<div class="punishment-history__detail"><span>' + escapeHtml(tx('Срок', 'Duration')) + '</span><strong>' + escapeHtml(duration) + '</strong></div>',
+      '<div class="punishment-history__detail"><span>' + escapeHtml(tx('Причина', 'Reason')) + '</span><strong class="punishment-history__reason">' + escapeHtml(reason) + '</strong></div>',
+      '<div class="punishment-history__detail"><span>' + escapeHtml(tx('Идентификатор', 'Identifier')) + '</span><strong class="punishment-history__identifier">' + escapeHtml(identityType + (identity ? ': ' + identity : '')) + '</strong></div>',
+      '<div class="punishment-history__detail"><span>' + escapeHtml(tx('Выдал', 'Issued by')) + '</span><strong>' + escapeHtml(adminName) + '</strong></div>'
+    ];
+    if (type === 'warning' && row.count) {
+      lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Счёт предупреждений', 'Warning count')) + '</span><strong>' + escapeHtml(String(row.count) + '/3') + '</strong></div>');
+    }
+    if (expiry) {
+      lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(active ? tx('Действует до', 'Expires') : tx('Срок окончания', 'Ended')) + '</span><strong>' + escapeHtml(formatDate(expiry)) + '</strong></div>');
+    }
+    if (row.removedAt) {
+      lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Снято', 'Removed')) + '</span><strong>' + escapeHtml(formatDate(row.removedAt)) + '</strong></div>');
+      if (row.removedByName) {
+        lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Снял', 'Removed by')) + '</span><strong>' + escapeHtml(row.removedByName) + '</strong></div>');
+      } else if (row.removedByTelegramId && row.removedByTelegramId !== telegramId()) {
+        lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Telegram ID снявшего', 'Remover Telegram ID')) + '</span><strong>' + escapeHtml(row.removedByTelegramId) + '</strong></div>');
+      }
+      if (row.removalReason) {
+        lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Комментарий к снятию', 'Removal note')) + '</span><strong>' + escapeHtml(row.removalReason) + '</strong></div>');
+      }
+    } else if (!active) {
+      lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Статус', 'Status')) + '</span><strong>' + escapeHtml(tx('Срок действия истёк', 'The restriction has expired')) + '</strong></div>');
+    }
+    return '<article class="card punishment-history__entry ' + (active ? 'is-active' : 'is-inactive') + '">' +
+      '<div class="punishment-history__entry-head">' +
+        '<div class="punishment-history__entry-title">' + escapeHtml(categoryLabel(type, row)) + '</div>' +
+        '<span class="punishment-history__badge ' + (active ? 'is-active' : 'is-inactive') + '">' +
+          escapeHtml(active ? tx('Активно', 'Active') : tx('Неактивно', 'Inactive')) +
+        '</span>' +
+      '</div>' +
+      '<div class="punishment-history__details">' + lines.join('') + '</div>' +
+    '</article>';
+  }
+
+  function render() {
+    if (!screen || screen.hidden) return;
+    renderFilters();
+    const visible = filterRecords();
+    const allInPeriod = state.records.filter(isInPeriod);
+    const activeCount = allInPeriod.filter(isActive).length;
+    const inactiveCount = allInPeriod.length - activeCount;
+    summary.innerHTML =
+      '<div class="punishment-history__stat"><strong>' + allInPeriod.length + '</strong><span>' + escapeHtml(tx('Всего', 'Total')) + '</span></div>' +
+      '<div class="punishment-history__stat"><strong>' + activeCount + '</strong><span>' + escapeHtml(tx('Активных', 'Active')) + '</span></div>' +
+      '<div class="punishment-history__stat"><strong>' + inactiveCount + '</strong><span>' + escapeHtml(tx('Неактивных', 'Inactive')) + '</span></div>';
+    if (state.loading) {
+      statusLine.textContent = tx('Загружаем историю наказаний…', 'Loading punishment history…');
+      list.innerHTML = '<div class="card punishment-history__empty"><i class="fa-solid fa-spinner fa-spin"></i><span>' + escapeHtml(statusLine.textContent) + '</span></div>';
+      return;
+    }
+    if (state.error) {
+      statusLine.textContent = state.error;
+      list.innerHTML = '<div class="card punishment-history__empty"><i class="fa-solid fa-circle-exclamation"></i><span>' + escapeHtml(state.error) + '</span><button type="button" class="btn btn--primary" id="retry-punishment-history">' + escapeHtml(tx('Повторить', 'Try again')) + '</button></div>';
+      list.querySelector('#retry-punishment-history')?.addEventListener('click', load);
+      return;
+    }
+    statusLine.textContent = tx('Записей в выбранном фильтре: ', 'Records in selected filter: ') + visible.length;
+    if (!visible.length) {
+      list.innerHTML = '<div class="card punishment-history__empty"><i class="fa-regular fa-folder-open"></i><strong>' +
+        escapeHtml(tx('Ничего не найдено', 'Nothing found')) + '</strong><span>' +
+        escapeHtml(tx('За выбранный период и с этими фильтрами наказаний нет.', 'There are no punishments for this period with the selected filters.')) +
+        '</span></div>';
+      return;
+    }
+    list.innerHTML = visible.map(recordCard).join('');
+  }
+
+  async function load() {
+    if (!screen) createScreen();
+    if (!screen) return;
+    state.loading = true;
+    state.error = '';
+    render();
+    try {
+      const api = window.BuyAdPrivateData;
+      if (!api || typeof api.call !== 'function') throw new Error(tx('Приватный сервер наказаний недоступен.', 'The private punishment server is unavailable.'));
+      try { await window.BuyAdWarnings?.loadCloudWarnings?.(); } catch (_) {}
+      const currentWarnings = window.BuyAdWarnings?.warningsFor?.(token(), telegramId()) || [];
+      if (currentWarnings.length) {
+        try {
+          const synced = await api.call('syncMyWarningHistory', { entries: currentWarnings });
+          if (!synced || synced.ok !== true) console.warn('BuyAd warning history sync:', synced?.error || 'failed');
+        } catch (syncError) {
+          console.warn('BuyAd warning history sync failed:', syncError);
+        }
+      }
+      const userIPs = typeof window.getSavedUserAPIs === 'function' ? window.getSavedUserAPIs() : [];
+      let userIp = '';
+      if (typeof window.getClientIp === 'function') {
+        try { userIp = await window.getClientIp() || ''; } catch (_) {}
+      }
+      const response = await api.call('getMyPunishmentHistory', { userIp, userIPs });
+      if (!response || response.ok !== true || !response.data) {
+        throw new Error(response?.error || tx('Не удалось получить историю наказаний.', 'Could not load punishment history.'));
+      }
+      const records = Array.isArray(response.data.history) ? response.data.history : [];
+      const knownWarnings = new Set(records.map(row => String(row.warningId || row.id || '')).filter(Boolean));
+      currentWarnings.forEach(row => {
+        if (row && row.id && !knownWarnings.has(String(row.id))) records.push(buildWarningFallback(row));
+      });
+      state.records = records;
+      state.error = '';
+    } catch (error) {
+      state.error = error?.message || String(error);
+    } finally {
+      state.loading = false;
+      render();
+    }
+  }
+
+  async function open(category = 'all') {
+    createScreen();
+    if (!screen) return;
+    state.category = category || 'all';
+    state.status = 'all';
+    state.error = '';
+    document.querySelectorAll('.screen').forEach(item => { item.hidden = item !== screen; });
+    screen.hidden = false;
+    if (typeof window.setTelegramSettingsButtonVisible === 'function') window.setTelegramSettingsButtonVisible(false);
+    if (window.Telegram?.WebApp?.SettingsButton) {
+      try { window.Telegram.WebApp.SettingsButton.hide(); } catch (_) {}
+    }
+    if (typeof window.refreshBackButton === 'function') window.refreshBackButton();
+    applyLanguage();
+    await load();
+  }
+
+  function close() {
+    if (!screen) return;
+    document.querySelectorAll('.screen').forEach(item => { item.hidden = item.id !== 'screen-settings'; });
+    if (typeof window.refreshBackButton === 'function') window.refreshBackButton();
+  }
+
+  function install() {
+    createScreen();
+    document.getElementById('settings-nav-punishments')?.addEventListener('click', () => open('all'));
+    applyLanguage();
+  }
+
+  window.BuyAdPunishmentHistory = { open, load, applyLanguage };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', install, { once: true });
+  } else {
+    install();
+  }
+})();
