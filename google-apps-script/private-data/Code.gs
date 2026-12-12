@@ -642,7 +642,23 @@ function submitAppeal_(user, userToken, payload) {
     const userIPs = Array.isArray(payload.userIPs) ? payload.userIPs.map(v => String(v || '').trim()).filter(Boolean) : [];
     const restrictions = getMyRestrictions_(user, userToken, userIPs);
     const match = (list) => Array.isArray(list) && list.length ? list[0] : null;
-    const warningRows = Array.isArray(restrictions.UserWarnings) ? restrictions.UserWarnings : [];
+    // Read the live warning list directly as well: older warning entries can
+    // be omitted by the generic restriction matcher when their legacy owner
+    // fields differ from the current token/Telegram ID field names.
+    const allWarningRows = readAllData_().UserWarnings || [];
+    const belongsToCurrentUser = entry => {
+      const value = entry && typeof entry === 'object' ? entry : {};
+      const tokens = [value.token, value.userToken, value.user_token].filter(Boolean).map(String);
+      const ids = [value.telegramId, value.telegramID, value.userId, value.user_id].filter(Boolean).map(String);
+      return (!!userToken && tokens.includes(String(userToken))) ||
+        (!!user && !!user.id && ids.includes(String(user.id)));
+    };
+    const restrictedWarnings = Array.isArray(restrictions.UserWarnings) ? restrictions.UserWarnings : [];
+    const warningRows = allWarningRows.filter(belongsToCurrentUser);
+    restrictedWarnings.forEach(entry => {
+      const id = String(entry && (entry.id || entry.warningId) || '');
+      if (!id || !warningRows.some(row => String(row && (row.id || row.warningId) || '') === id)) warningRows.push(entry);
+    });
     const requested = payload.punishment && typeof payload.punishment === 'object' ? payload.punishment : {};
     const requestedSource = String(requested.sourceList || '');
     const requestedIdentifier = String(requested.targetIdentifier || '');
@@ -670,16 +686,16 @@ function submitAppeal_(user, userToken, payload) {
       const now = Date.now();
       const userWarnings = warningRows.filter(entry => {
         const value = entry && typeof entry === 'object' ? entry : {};
-        const belongsToUser =
-          (userToken && String(value.token || '') === String(userToken)) ||
-          (user && user.id && String(value.telegramId || '') === String(user.id));
-        if (!belongsToUser) return false;
-        const expiry = Date.parse(value.lockUntil || value.removeAt || '');
+        const expiry = Date.parse(value.lockUntil || value.removeAt || value.expiresAt || '');
         if (Number.isFinite(expiry) && expiry <= now) return false;
-        if (requested.reason && String(value.reason || value.reasonText || value.description || '') !== String(requested.reason)) return false;
         const issued = String(value.issuedAt || value.timestamp || value.createdAt || '');
-        if (requested.issuedAt && issued && issued !== String(requested.issuedAt)) return false;
-        return true;
+        const requestedDateMatches = !requested.issuedAt || !issued ||
+          issued === String(requested.issuedAt) ||
+          (Date.parse(issued) && Date.parse(String(requested.issuedAt)) &&
+            Math.abs(Date.parse(issued) - Date.parse(String(requested.issuedAt))) < 60000);
+        const reasonMatches = !requested.reason ||
+          String(value.reason || value.reasonText || value.description || '') === String(requested.reason);
+        return requestedDateMatches && reasonMatches;
       }).sort((a, b) => Date.parse(b.issuedAt || b.timestamp || b.createdAt || 0) - Date.parse(a.issuedAt || a.timestamp || a.createdAt || 0));
       if (userWarnings.length) active = { type: 'warning', sourceList: 'UserWarnings', label: 'Предупреждение', entry: userWarnings[0] };
     }
