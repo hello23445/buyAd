@@ -2,7 +2,7 @@
  * BuyAd private data backend.
  * Spreadsheet row 2: A=bot token, B=BanForever, C=BlockCreateAds,
  * D=BlockedUsersTelegramID, E=BlockedUsersIPadresses, F=UserWarnings.
- * G2 stores the private admin registry JSON.
+ * G2 stores the private admin registry JSON; H2 stores the private punishment history.
  */
 const SPREADSHEET_ID = '1UpHiiY8EiEApSFfxdE0VWlgoGk4M4Vh2-lMBhIiVibI';
 const DATA_ROW = 2;
@@ -14,6 +14,7 @@ const COLS = {
   UserWarnings: 6
 };
 const ADMIN_REGISTRY_COL = 7; // G2; never publish this cell.
+const HISTORY_COL = 8; // H2; private, user-scoped punishment history.
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
@@ -25,7 +26,7 @@ function doGet(e) {
     // Read-only restriction checks and user appeal submission may happen after
     // the Mini App has remained open for a while. Keep signature verification,
     // but allow these non-admin actions a longer freshness window.
-    const initDataMaxAge = ['getMyRestrictions', 'submitAppeal'].includes(action) ? 86400 : 3600;
+    const initDataMaxAge = ['getMyRestrictions', 'getMyPunishmentHistory', 'syncMyWarningHistory', 'removeMyWarningHistory', 'submitAppeal'].includes(action) ? 86400 : 3600;
     const user = verifyTelegramInitData_(initData, initDataMaxAge);
     if (action === 'getMyRestrictions') {
       let userIPs = [];
@@ -36,6 +37,25 @@ function doGet(e) {
       const currentIp = String(p.userIp || '').trim();
       if (currentIp) userIPs.push(currentIp);
       result = { ok: true, data: getMyRestrictions_(user, String(p.userToken || ''), userIPs) };
+    } else if (action === 'getMyPunishmentHistory') {
+      let userIPs = [];
+      try {
+        const parsedIPs = JSON.parse(String(p.userIPs || '[]'));
+        if (Array.isArray(parsedIPs)) userIPs = parsedIPs.map(value => String(value || '').trim()).filter(Boolean);
+      } catch (_) {}
+      const currentIp = String(p.userIp || '').trim();
+      if (currentIp) userIPs.push(currentIp);
+      result = { ok: true, data: { history: getMyPunishmentHistory_(user, String(p.userToken || ''), userIPs) } };
+    } else if (action === 'syncMyWarningHistory') {
+      const payload = JSON.parse(String(p.payload || '{}'));
+      result = { ok: true, result: syncMyWarningHistory_(user, String(p.userToken || ''), payload) };
+    } else if (action === 'removeMyWarningHistory') {
+      const payload = JSON.parse(String(p.payload || '{}'));
+      result = { ok: true, result: removeMyWarningHistory_(user, String(p.userToken || ''), payload) };
+    } else if (action === 'recordWarningHistory') {
+      const admin = requireAdmin_(user);
+      const payload = JSON.parse(String(p.payload || '{}'));
+      result = { ok: true, result: recordWarningHistory_(admin, payload) };
     } else if (action === 'getAdminData') {
       const admin = requireAdmin_(user);
       result = { ok: true, admin: publicAdmin_(admin), data: readAllData_() };
@@ -254,12 +274,252 @@ function mutatePunishment_(admin, action, payload) {
     } else {
       if (index >= 0) rows.splice(index, 1);
     }
+    const originalRows = rows.slice();
     cell.setValue(JSON.stringify(rows));
+    try {
+      if (index >= 0) updatePunishmentHistory_(name, action, value, admin);
+    } catch (historyError) {
+      cell.setValue(JSON.stringify(originalRows));
+      throw new Error('Не удалось сохранить историю наказаний; изменение отменено: ' + String(historyError && historyError.message || historyError));
+    }
     if (action === 'removePunishment') resetAppealsForPunishment_(name, value);
     return { list: name, count: rows.length };
   } finally {
     lock.releaseLock();
   }
+}
+
+
+function readPunishmentHistory_() {
+  const raw = getSheet_().getRange(DATA_ROW, HISTORY_COL).getValue();
+  return parseJsonArray_(raw, 'PunishmentHistory');
+}
+
+function writePunishmentHistory_(rows) {
+  getSheet_().getRange(DATA_ROW, HISTORY_COL).setValue(JSON.stringify(rows));
+}
+
+function historyRecordFromEntry_(listName, entry, admin, useCurrentTime) {
+  const value = entry && typeof entry === 'object' ? entry : { value: String(entry || '') };
+  const identifier = entryValue_(value);
+  let targetType = 'token';
+  if (listName === 'BlockedUsersTelegramID') targetType = 'telegramId';
+  else if (listName === 'BlockedUsersIPadresses') targetType = 'ip';
+  else if (listName === 'BlockCreateAds') {
+    targetType = String(value.type || (value.ip ? 'ip' : value.telegramId ? 'telegramId' : 'token'));
+  } else if (listName === 'UserWarnings') {
+    targetType = value.token ? 'token' : 'telegramId';
+  }
+  const type = listName === 'UserWarnings'
+    ? 'warning'
+    : listName === 'BlockCreateAds'
+      ? (targetType === 'ip' ? 'ip_ban' : 'ads_restriction')
+      : listName === 'BlockedUsersIPadresses' || targetType === 'ip'
+        ? 'ip_ban'
+        : 'account_ban';
+  const warningId = listName === 'UserWarnings' ? String(value.id || value.warningId || '') : '';
+  return {
+    id: warningId || Utilities.getUuid(),
+    warningId,
+    type,
+    sourceList: listName,
+    targetType,
+    targetIdentifier: identifier,
+    targetToken: targetType === 'token' ? identifier : String(value.token || ''),
+    targetTelegramId: targetType === 'telegramId' ? identifier : String(value.telegramId || ''),
+    targetIp: targetType === 'ip' ? identifier : String(value.ip || ''),
+    reason: String(value.reason || value.reasonText || value.description || ''),
+    issuedAt: String(value.issuedAt || value.timestamp || (useCurrentTime ? new Date().toISOString() : '')),
+    expiresAt: String(value.expiresAt || value.removeAt || value.lockUntil || ''),
+    durationDays: value.durationDays == null ? null : value.durationDays,
+    adminName: String(value.adminName || value.issuedByName || (admin && admin.admin_name) || ''),
+    adminNameHidden: value.adminNameHidden === true || value.admin_name_hidden === true,
+    adminTelegramId: String(value.issuedByTelegramId || value.issued_by_telegram_id || (admin && admin.telegram_id) || ''),
+    issuedByTelegramId: String(value.issuedByTelegramId || value.issued_by_telegram_id || (admin && admin.telegram_id) || ''),
+    removedAt: '',
+    removedByTelegramId: '',
+    removedByName: '',
+    removalReason: '',
+    legacyImported: false
+  };
+}
+
+function historySignature_(row) {
+  if (row && row.warningId) return 'warning:' + String(row.warningId);
+  return [
+    String(row && row.sourceList || ''),
+    String(row && row.targetType || ''),
+    String(row && row.targetIdentifier || ''),
+    String(row && row.issuedAt || '')
+  ].join('|');
+}
+
+function historyIsActive_(row, nowMs) {
+  if (row && row.removedAt) return false;
+  const expiry = Date.parse(row && row.expiresAt || '');
+  return !Number.isFinite(expiry) || expiry > nowMs;
+}
+
+function updatePunishmentHistory_(listName, action, entry, admin) {
+  const history = readPunishmentHistory_();
+  const record = historyRecordFromEntry_(listName, entry, admin, action === 'updatePunishment');
+  const now = new Date().toISOString();
+  const nowMs = Date.parse(now);
+  const sameTarget = row =>
+    String(row.sourceList || '') === listName &&
+    String(row.targetType || '') === record.targetType &&
+    String(row.targetIdentifier || '') === record.targetIdentifier;
+  if (action === 'updatePunishment') {
+    if (listName === 'UserWarnings' && history.some(row => String(row.warningId || row.id || '') === String(record.warningId || ''))) {
+      return;
+    }
+    if (listName !== 'UserWarnings') {
+      history.forEach(row => {
+        if (sameTarget(row) && historyIsActive_(row, nowMs)) {
+          row.removedAt = now;
+          row.removedByTelegramId = String(admin.telegram_id || '');
+          row.removedByName = String(admin.admin_name || '');
+          row.removalReason = 'Заменено новым наказанием';
+        }
+      });
+    }
+    record.adminName = record.adminName || String(admin.admin_name || '');
+    record.adminTelegramId = String(admin.telegram_id || record.adminTelegramId || '');
+    record.issuedByTelegramId = record.adminTelegramId;
+    history.push(record);
+  } else if (action === 'removePunishment') {
+    const matches = history
+      .map((row, index) => ({ row, index }))
+      .filter(item => sameTarget(item.row) && historyIsActive_(item.row, nowMs))
+      .sort((a, b) => Date.parse(b.row.issuedAt || 0) - Date.parse(a.row.issuedAt || 0));
+    if (matches.length) {
+      const row = matches[0].row;
+      row.removedAt = now;
+      row.removedByTelegramId = String(admin.telegram_id || '');
+      row.removedByName = String(admin.admin_name || '');
+      row.removalReason = 'Снято администратором';
+    }
+  }
+  writePunishmentHistory_(history);
+}
+
+function historyMatchesUser_(row, user, userToken, userIPs) {
+  const token = String(userToken || '').trim();
+  const telegramId = String(user && user.id || '').trim();
+  const ips = new Set((Array.isArray(userIPs) ? userIPs : [userIPs])
+    .map(value => String(value || '').trim().toLowerCase()).filter(Boolean));
+  if (token && String(row.targetToken || '') === token) return true;
+  if (telegramId && String(row.targetTelegramId || '') === telegramId) return true;
+  const ip = String(row.targetIp || '').trim().toLowerCase();
+  return !!ip && ips.has(ip);
+}
+
+function getMyPunishmentHistory_(user, userToken, userIPs) {
+  const restrictions = getMyRestrictions_(user, userToken, userIPs);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const history = readPunishmentHistory_();
+    const signatures = new Set(history.map(historySignature_));
+    let changed = false;
+    Object.keys(COLS).forEach(name => {
+      (restrictions[name] || []).forEach(entry => {
+        const record = historyRecordFromEntry_(name, entry, null, false);
+        if (!historyMatchesUser_(record, user, userToken, userIPs)) return;
+        const signature = historySignature_(record);
+        if (signatures.has(signature)) return;
+        record.legacyImported = true;
+        history.push(record);
+        signatures.add(signature);
+        changed = true;
+      });
+    });
+    if (changed) writePunishmentHistory_(history);
+    return history
+      .filter(row => historyMatchesUser_(row, user, userToken, userIPs))
+      .sort((a, b) => Date.parse(b.issuedAt || 0) - Date.parse(a.issuedAt || 0));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function syncMyWarningHistory_(user, userToken, payload) {
+  const entries = Array.isArray(payload && payload.entries) ? payload.entries.slice(0, 100) : [];
+  const history = readPunishmentHistory_();
+  const signatures = new Set(history.map(historySignature_));
+  let added = 0;
+  entries.forEach(entry => {
+    if (!entry || typeof entry !== 'object') return;
+    const record = historyRecordFromEntry_('UserWarnings', entry, null, false);
+    if (!historyMatchesUser_(record, user, userToken, [])) return;
+    if (!record.warningId || signatures.has(historySignature_(record))) return;
+    record.legacyImported = true;
+    history.push(record);
+    signatures.add(historySignature_(record));
+    added++;
+  });
+  if (added) writePunishmentHistory_(history);
+  return { added };
+}
+
+function recordWarningHistory_(admin, payload) {
+  requirePermission_(admin, 'manageWarnings', 2);
+  const operation = String(payload && payload.operation || '');
+  const entry = payload && payload.entry && typeof payload.entry === 'object' ? payload.entry : null;
+  if (!entry || !entry.id) throw new Error('Не указана запись предупреждения.');
+  const history = readPunishmentHistory_();
+  const warningId = String(entry.id);
+  let row = history.find(item => String(item.warningId || item.id || '') === warningId);
+  if (operation === 'issue') {
+    if (!row) {
+      row = historyRecordFromEntry_('UserWarnings', entry, admin, false);
+      row.adminName = entry.adminNameHidden ? '' : String(entry.adminName || admin.admin_name || '');
+      row.adminNameHidden = entry.adminNameHidden === true;
+      row.adminTelegramId = String(entry.adminTelegramId || admin.telegram_id || '');
+      row.issuedByTelegramId = row.adminTelegramId;
+      history.push(row);
+      writePunishmentHistory_(history);
+    }
+    return { recorded: true, operation };
+  }
+  if (operation === 'remove') {
+    if (!row) {
+      row = historyRecordFromEntry_('UserWarnings', entry, admin, false);
+      row.adminName = entry.adminNameHidden ? '' : String(entry.adminName || admin.admin_name || '');
+      row.adminNameHidden = entry.adminNameHidden === true;
+      history.push(row);
+    }
+    row.removedAt = new Date().toISOString();
+    row.removedByTelegramId = String(admin.telegram_id || '');
+    row.removedByName = String(admin.admin_name || '');
+    row.removalReason = 'Снято администратором';
+    writePunishmentHistory_(history);
+    return { recorded: true, operation };
+  }
+  throw new Error('Неизвестная операция с историей предупреждений.');
+}
+
+function syncOwnWarningRecord_(user, userToken, entry, removalReason) {
+  if (!entry || typeof entry !== 'object' || !entry.id) throw new Error('Не указана запись предупреждения.');
+  const record = historyRecordFromEntry_('UserWarnings', entry, null, false);
+  if (!historyMatchesUser_(record, user, userToken, [])) throw new Error('Предупреждение не принадлежит этому аккаунту.');
+  const history = readPunishmentHistory_();
+  const warningId = String(entry.id);
+  let row = history.find(item => String(item.warningId || item.id || '') === warningId);
+  if (!row) {
+    row = record;
+    history.push(row);
+  }
+  row.removedAt = new Date().toISOString();
+  row.removedByTelegramId = String(user && user.id || '');
+  row.removedByName = '';
+  row.removalReason = String(removalReason || 'Снято пользователем');
+  writePunishmentHistory_(history);
+  return { recorded: true };
+}
+
+function removeMyWarningHistory_(user, userToken, payload) {
+  return syncOwnWarningRecord_(user, userToken, payload && payload.entry, 'Удалено пользователем за 250 кристаллов');
 }
 
 function resetAppealsForPunishment_(listName, removedEntry) {
