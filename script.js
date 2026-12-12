@@ -1659,7 +1659,7 @@ function openAppealInfoModal(info = readAppealInfo()) {
   if (!info || !info.appealNumber) return openAppealModal();
   const body = document.createElement('div');
   body.style.display = 'grid';
-  body.style.gap = '12px';
+  body.style.gap = '14px';
   const rows = [
     ['✓', ru ? 'Статус' : 'Status', ru ? 'Апелляция подана' : 'Appeal submitted'],
     ['🕒', ru ? 'Дата подачи' : 'Submitted', formatAppealSubmittedAt(info.submittedAt, lang)],
@@ -1668,25 +1668,51 @@ function openAppealInfoModal(info = readAppealInfo()) {
   rows.forEach(([icon, label, value]) => {
     const row = document.createElement('div');
     row.style.display = 'flex';
-    row.style.alignItems = 'flex-start';
+    row.style.alignItems = 'center';
     row.style.gap = '10px';
     const iconEl = document.createElement('span');
     iconEl.textContent = icon;
     const content = document.createElement('div');
+    content.style.flex = '1';
+    content.style.minWidth = '0';
+    content.style.userSelect = 'text';
+    content.style.webkitUserSelect = 'text';
     const title = document.createElement('div');
     title.className = 'muted';
     title.textContent = label;
     const text = document.createElement('strong');
     text.textContent = value;
-    // Allow users to select and copy the appeal status, submission date and number.
     text.style.userSelect = 'text';
     text.style.webkitUserSelect = 'text';
-    content.style.userSelect = 'text';
-    content.style.webkitUserSelect = 'text';
-    row.style.userSelect = 'text';
-    row.style.webkitUserSelect = 'text';
     content.append(title, text);
-    row.append(iconEl, content);
+
+    const copyButton = document.createElement('button');
+    copyButton.type = 'button';
+    copyButton.className = 'btn btn--ghost';
+    copyButton.textContent = ru ? 'Копировать' : 'Copy';
+    copyButton.setAttribute('aria-label', (ru ? 'Копировать: ' : 'Copy: ') + label);
+    copyButton.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(String(value));
+        } else {
+          const temporary = document.createElement('textarea');
+          temporary.value = String(value);
+          temporary.setAttribute('readonly', '');
+          temporary.style.position = 'fixed';
+          temporary.style.opacity = '0';
+          document.body.appendChild(temporary);
+          temporary.select();
+          const copied = document.execCommand('copy');
+          temporary.remove();
+          if (!copied) throw new Error('Copy failed');
+        }
+        showToast(ru ? label + ' скопирован(а).' : label + ' copied.');
+      } catch (_) {
+        showToast(ru ? 'Не удалось скопировать. Выделите текст вручную.' : 'Could not copy. Please select the text manually.');
+      }
+    });
+    row.append(iconEl, content, copyButton);
     body.append(row);
   });
   openModal(ru ? 'Информация о моей апелляции' : 'My appeal information', body, [
