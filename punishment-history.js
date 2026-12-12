@@ -382,75 +382,85 @@
     try { localStorage.setItem('buyAdPunishmentAppealInfo', JSON.stringify(info)); } catch (_) {}
   }
 
-  async function copyAppealText(value) {
+  async function copyAppealText(value, button) {
     const text = String(value == null ? '' : value);
+    if (!text || !button) return;
+    const original = button.innerHTML;
     try {
       if (navigator.clipboard && window.isSecureContext) {
         await navigator.clipboard.writeText(text);
       } else {
         const field = document.createElement('textarea');
         field.value = text;
+        field.setAttribute('readonly', '');
         field.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
         document.body.appendChild(field);
-        field.focus();
         field.select();
         const copied = document.execCommand('copy');
         field.remove();
         if (!copied) throw new Error('copy failed');
       }
-      window.openModal?.(tx('Скопировано', 'Copied'), tx('Информация скопирована.', 'Information copied.'), [
-        { text: 'OK', class: 'btn btn--primary' }
-      ]);
+      button.innerHTML = '<i class="fa-solid fa-check"></i><span>' + escapeHtml(tx('Скопировано', 'Copied')) + '</span>';
+      button.classList.add('is-copied');
+      button.setAttribute('aria-label', tx('Скопировано', 'Copied'));
+      window.setTimeout(() => {
+        if (!button.isConnected) return;
+        button.innerHTML = original;
+        button.classList.remove('is-copied');
+        button.setAttribute('aria-label', tx('Скопировать', 'Copy'));
+      }, 1600);
     } catch (_) {
-      window.openModal?.(tx('Не удалось скопировать', 'Could not copy'), tx('Скопируйте текст вручную.', 'Please copy the text manually.'));
+      button.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i><span>' + escapeHtml(tx('Ошибка', 'Failed')) + '</span>';
+      button.classList.add('is-error');
+      window.setTimeout(() => {
+        if (!button.isConnected) return;
+        button.innerHTML = original;
+        button.classList.remove('is-error');
+      }, 1800);
     }
   }
 
   function openAppealInfoModal(appeal) {
+    const status = tx('Апелляция подана', 'Appeal submitted');
     const fields = [
-      [tx('Номер апелляции', 'Appeal number'), appeal.appealNumber || '—'],
-      [tx('Дата подачи', 'Submitted at'), formatDate(appeal.submittedAt)],
-      [tx('Наказание', 'Punishment'), appeal.punishmentTarget || tx('Не указано', 'Not provided')],
-      [tx('Причина наказания', 'Punishment reason'), appeal.punishmentReason || tx('Не указана', 'Not provided')],
-      [tx('Кем выдано', 'Issued by'), appeal.adminIdentity || appeal.adminName || tx('Не указано', 'Not provided')],
-      [tx('Дата выдачи', 'Issued at'), appeal.issuedAt ? formatDate(appeal.issuedAt) : tx('Не указана', 'Not provided')],
-      [tx('Срок действия', 'Duration'), appeal.duration || tx('Не указан', 'Not provided')],
-      [tx('Срок окончания', 'Expires at'), appeal.expiresAt ? formatDate(appeal.expiresAt) : tx('Не указан', 'Not provided')],
-      [tx('Объяснение', 'Explanation'), appeal.explanation || tx('Не предоставлено', 'Not provided')],
-      [tx('Telegram ID пользователя', 'User Telegram ID'), appeal.userTelegramId || tx('Не указан', 'Not provided')],
-      [tx('Токен пользователя', 'User token'), appeal.userToken || tx('Не указан', 'Not provided')],
-      [tx('IP-адрес пользователя', 'User IP address'), appeal.userIp || tx('Не указан', 'Not provided')],
-      [tx('История адресов', 'Address history'), appeal.ipHistory || tx('Нет данных', 'No data')],
-      [tx('Создано реклам', 'Ads created'), appeal.adsCount || tx('Не указано', 'Not provided')],
-      [tx('Количество кристаллов', 'Crystal balance'), appeal.crystals || tx('Не указано', 'Not provided')],
-      [tx('Статус аккаунта', 'Account status'), appeal.accountStatus || tx('Не указан', 'Not provided')],
-      [tx('Активных предупреждений', 'Active warnings'), appeal.activeWarnings == null ? '—' : String(appeal.activeWarnings)]
+      { key: 'status', label: tx('Статус', 'Status'), value: status, icon: 'fa-circle-check' },
+      { key: 'date', label: tx('Дата подачи', 'Submission date'), value: formatDate(appeal.submittedAt), icon: 'fa-calendar-days' },
+      { key: 'number', label: tx('Номер апелляции', 'Appeal number'), value: String(appeal.appealNumber || '—'), icon: 'fa-hashtag' }
     ];
     const body = document.createElement('div');
-    body.className = 'stack-sm';
-    fields.forEach(([label, value]) => {
-      const line = document.createElement('div');
-      line.className = 'punishment-history__detail';
-      const content = document.createElement('div');
-      content.style.cssText = 'min-width:0;overflow-wrap:anywhere;';
-      const title = document.createElement('strong');
-      title.textContent = label;
-      const text = document.createElement('div');
-      text.textContent = String(value);
-      text.style.cssText = 'overflow-wrap:anywhere;';
-      content.append(title, text);
+    body.className = 'appeal-info';
+    const hero = document.createElement('div');
+    hero.className = 'appeal-info__hero';
+    hero.innerHTML =
+      '<div class="appeal-info__hero-icon"><i class="fa-solid fa-check"></i></div>' +
+      '<div class="appeal-info__hero-title">' + escapeHtml(status) + '</div>' +
+      '<div class="appeal-info__hero-caption">' + escapeHtml(tx('Ваше обращение зарегистрировано.', 'Your appeal has been registered.')) + '</div>';
+    const details = document.createElement('div');
+    details.className = 'appeal-info__details';
+    fields.forEach(field => {
+      const row = document.createElement('div');
+      row.className = 'appeal-info__row';
+      const copyValue = document.createElement('div');
+      copyValue.className = 'appeal-info__value';
+      const label = document.createElement('div');
+      label.className = 'appeal-info__label';
+      label.textContent = field.label;
+      const value = document.createElement('div');
+      value.className = 'appeal-info__text';
+      value.textContent = field.value;
+      copyValue.append(label, value);
       const copy = document.createElement('button');
       copy.type = 'button';
-      copy.className = 'btn btn--ghost';
-      copy.textContent = tx('Скопировать', 'Copy');
-      copy.addEventListener('click', () => copyAppealText(String(value)));
-      line.append(content, copy);
-      body.appendChild(line);
+      copy.className = 'appeal-info__copy';
+      copy.innerHTML = '<i class="fa-regular fa-copy"></i><span>' + escapeHtml(tx('Скопировать', 'Copy')) + '</span>';
+      copy.setAttribute('aria-label', tx('Скопировать', 'Copy'));
+      copy.addEventListener('click', () => copyAppealText(field.value, copy));
+      row.append(copyValue, copy);
+      details.appendChild(row);
     });
-    const allText = fields.map(([label, value]) => label + ': ' + value).join('\n');
+    body.append(hero, details);
     window.openModal?.(tx('Информация об апелляции', 'Appeal information'), body, [
-      { text: tx('Скопировать всё', 'Copy all'), class: 'btn btn--ghost', onClick: () => copyAppealText(allText) },
-      { text: 'OK', class: 'btn btn--primary' }
+      { text: tx('Закрыть', 'Close'), class: 'btn btn--primary' }
     ]);
   }
 
