@@ -268,6 +268,7 @@ function mutatePunishment_(admin, action, payload) {
       return entryValue_(row) === key &&
         (name !== 'BlockCreateAds' || !requestedType || String(row && row.type || '') === requestedType);
     });
+    const matchedEntry = index >= 0 ? rows[index] : null;
     const originalRows = rows.slice();
     if (action === 'updatePunishment') {
       if (index >= 0) rows[index] = value;
@@ -277,7 +278,7 @@ function mutatePunishment_(admin, action, payload) {
     }
     cell.setValue(JSON.stringify(rows));
     try {
-      if (action === 'updatePunishment' || index >= 0) updatePunishmentHistory_(name, action, value, admin);
+      if (action === 'updatePunishment' || index >= 0) updatePunishmentHistory_(name, action, action === 'removePunishment' && matchedEntry ? matchedEntry : value, admin);
     } catch (historyError) {
       cell.setValue(JSON.stringify(originalRows));
       throw new Error('Не удалось сохранить историю наказаний; изменение отменено: ' + String(historyError && historyError.message || historyError));
@@ -393,13 +394,12 @@ function updatePunishmentHistory_(listName, action, entry, admin) {
       .map((row, index) => ({ row, index }))
       .filter(item => sameTarget(item.row) && historyIsActive_(item.row, nowMs))
       .sort((a, b) => Date.parse(b.row.issuedAt || 0) - Date.parse(a.row.issuedAt || 0));
-    if (matches.length) {
-      const row = matches[0].row;
-      row.removedAt = now;
-      row.removedByTelegramId = String(admin.telegram_id || '');
-      row.removedByName = String(admin.admin_name || '');
-      row.removalReason = 'Снято администратором';
-    }
+    const row = matches.length ? matches[0].row : record;
+    if (!matches.length) history.push(row);
+    row.removedAt = now;
+    row.removedByTelegramId = String(admin.telegram_id || '');
+    row.removedByName = String(admin.admin_name || '');
+    row.removalReason = 'Снято администратором';
   }
   writePunishmentHistory_(history);
 }
