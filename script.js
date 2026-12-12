@@ -5789,7 +5789,7 @@ $('admin-ban-ip').onclick = () => {
       showPreloader();
       if (!adminGuard('banIp', ip)) return;
       const expiresAt = durationDays == null ? '' : new Date(Date.now() + durationDays * 86400000).toISOString();
-      await updateVariable('BlockedUsersIPadresses', { value: ip, reason, adminName: getAdminDisplayName(), adminNameHidden: localStorage.getItem('hideAdminNameOnBan') === 'true', durationDays, issuedAt: new Date().toISOString(), expiresAt: expiresAt || null });
+      await updateVariable('BlockedUsersIPadresses', { value: ip, reason, adminName: getAdminDisplayName(), issuedByTelegramId: String(getCurrentAdmin()?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id || ''), adminNameHidden: localStorage.getItem('hideAdminNameOnBan') === 'true', durationDays, issuedAt: new Date().toISOString(), expiresAt: expiresAt || null });
       recordAdminAction('banIp');
       window.BuyAdWarnings?.recordAdminAction('ip_banned', { targetIp: ip, reason: reason || 'Не указана', durationDays, expiresAt });
     } catch (e) {
@@ -5868,7 +5868,7 @@ $('admin-ban-telegram-id').onclick = () => {
       showPreloader();
       if (!adminGuard('banTelegramId', telegramId)) return;
       const expiresAt = durationDays == null ? '' : new Date(Date.now() + durationDays * 86400000).toISOString();
-      await updateVariable('BlockedUsersTelegramID', { value: telegramId, reason, adminName: getAdminDisplayName(), adminNameHidden: localStorage.getItem('hideAdminNameOnBan') === 'true', durationDays, issuedAt: new Date().toISOString(), expiresAt: expiresAt || null });
+      await updateVariable('BlockedUsersTelegramID', { value: telegramId, reason, adminName: getAdminDisplayName(), issuedByTelegramId: String(getCurrentAdmin()?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id || ''), adminNameHidden: localStorage.getItem('hideAdminNameOnBan') === 'true', durationDays, issuedAt: new Date().toISOString(), expiresAt: expiresAt || null });
       recordAdminAction((ADMINS || []).some(admin => [admin.admin_token, admin.adminToken, admin.token, admin.telegram_id, admin.telegramId, admin.admin_telegram_id, admin.adminTelegramId, admin.user_id, admin.userId].filter(Boolean).map(String).includes(String(telegramId))) ? 'banAdmin' : 'banTelegramId');
       window.BuyAdWarnings?.recordPunishmentIssued('account_ban', telegramId, reason, durationDays, expiresAt);
     } catch (e) {
