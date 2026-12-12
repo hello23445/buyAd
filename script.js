@@ -1636,6 +1636,74 @@ let specialModalType = null;
 let currentUserIpBlocked = false;
 let currentBlockedDetails = null;
 
+function getAppealInfoStorageKey() {
+  const telegramId = String(tg?.initDataUnsafe?.user?.id || 'unknown');
+  const details = currentBlockedDetails || {};
+  const entry = details.entry && typeof details.entry === 'object' ? details.entry : {};
+  const identity = entry.id || entry.punishmentId || entry.createdAt || entry.created_at ||
+    entry.issuedAt || entry.issued_at || entry.date || entry.timestamp ||
+    entry.value || entry.token || entry.telegramId || entry.ip || '';
+  return 'buyAdAppealInfo_' + telegramId + '_' + String(details.type || 'account') + '_' + encodeURIComponent(String(identity || JSON.stringify(entry)));
+}
+
+function readAppealInfo() {
+  try {
+    const raw = localStorage.getItem(getAppealInfoStorageKey());
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) { return null; }
+}
+
+function openAppealInfoModal(info = readAppealInfo()) {
+  const lang = localStorage.getItem(LS.lang) || 'ru';
+  const ru = lang === 'ru';
+  if (!info || !info.appealNumber) return openAppealModal();
+  const body = document.createElement('div');
+  body.style.display = 'grid';
+  body.style.gap = '12px';
+  const rows = [
+    ['<escape>✓</escape>', ru ? 'Статус' : 'Status', ru ? 'Апелляция подана' : 'Appeal submitted'],
+    ['<escape>🕒</escape>', ru ? 'Дата подачи' : 'Submitted', formatAppealSubmittedAt(info.submittedAt, lang)],
+    ['<escape>🔢</escape>', ru ? 'Номер апелляции' : 'Appeal number', String(info.appealNumber)]
+  ];
+  rows.forEach(([icon, label, value]) => {
+    const row = document.createElement('div');
+    row.style.display = 'flex';
+    row.style.alignItems = 'flex-start';
+    row.style.gap = '10px';
+    const iconEl = document.createElement('span');
+    iconEl.textContent = icon;
+    const content = document.createElement('div');
+    const title = document.createElement('div');
+    title.className = 'muted';
+    title.textContent = label;
+    const text = document.createElement('strong');
+    text.textContent = value;
+    content.append(title, text);
+    row.append(iconEl, content);
+    body.append(row);
+  });
+  openModal(ru ? 'Информация о моей апелляции' : 'My appeal information', body, [
+    { text: 'OK', class: 'btn btn--primary' }
+  ]);
+}
+
+function formatAppealSubmittedAt(value, lang) {
+  if (!value) return lang === 'ru' ? 'Не указана' : 'Not available';
+  const date = new Date(value);
+  if (isNaN(date.getTime())) return String(value);
+  return date.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-GB', { timeZone: 'Europe/Moscow' });
+}
+
+function updateAppealButtonState() {
+  const button = $('btn-submit-appeal');
+  if (!button) return;
+  const ru = (localStorage.getItem(LS.lang) || 'ru') === 'ru';
+  const info = readAppealInfo();
+  button.disabled = false;
+  button.textContent = buyAdUiText(info ? 'Информация о моей апелляции' : 'Подать апелляцию', info ? 'My appeal information' : 'Submit an appeal');
+  button.onclick = info ? () => openAppealInfoModal(info) : openAppealModal;
+}
+
 function openAppealModal() {
   const lang = localStorage.getItem(LS.lang) || 'ru';
   const ru = lang === 'ru';
@@ -1708,16 +1776,10 @@ async function submitBlockedAppeal(explanation) {
     });
     if (!result || result.ok !== true) throw new Error(result?.error || (ru ? 'Не удалось отправить апелляцию.' : 'Could not submit the appeal.'));
     const appealNumber = String(result.appealNumber || '');
-    openModal(
-      ru ? 'Апелляция подана' : 'Appeal submitted',
-      (ru ? 'Номер вашей апелляции: ' : 'Your appeal number: ') + appealNumber,
-      [{ text: 'OK', class: 'btn btn--primary' }]
-    );
-    const button = $('btn-submit-appeal');
-    if (button) {
-      button.disabled = true;
-      button.textContent = ru ? 'Апелляция подана №' + appealNumber : 'Appeal submitted #' + appealNumber;
-    }
+    const appealInfo = { appealNumber, submittedAt: result.submittedAt || new Date().toISOString() };
+    localStorage.setItem(getAppealInfoStorageKey(), JSON.stringify(appealInfo));
+    openAppealInfoModal(appealInfo);
+    updateAppealButtonState();
   } catch (error) {
     openModal(ru ? 'Ошибка отправки' : 'Submission error', String(error?.message || error), [
       { text: ru ? 'Закрыть' : 'Close', class: 'btn btn--primary' }
@@ -1921,9 +1983,7 @@ async function applyRuntimeBlockings() {
     renderBlockedScreenDetails(lang);
     const appealButton = $('btn-submit-appeal');
     if (appealButton) {
-      appealButton.disabled = false;
-      appealButton.textContent = buyAdUiText('Подать апелляцию', 'Submit an appeal');
-      appealButton.onclick = openAppealModal;
+      updateAppealButtonState();
     }
     
     $('btn-copy-token-blocked').onclick = () => {
