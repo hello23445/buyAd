@@ -1707,7 +1707,16 @@ function openAppealInfoModal(info = readAppealInfo()) {
           temporary.remove();
           if (!copied) throw new Error('Copy failed');
         }
+        const originalLabel = ru ? 'Копировать' : 'Copy';
+        copyButton.textContent = ru ? 'Скопировано!' : 'Copied!';
+        copyButton.disabled = true;
         showToast(ru ? 'Скопировано' : 'Copied');
+        setTimeout(() => {
+          if (copyButton.isConnected) {
+            copyButton.textContent = originalLabel;
+            copyButton.disabled = false;
+          }
+        }, 3000);
       } catch (_) {
         showToast(ru ? 'Не скопировано' : 'Not copied');
       }
@@ -4753,24 +4762,39 @@ async function rejectAd(adName, status) {
 }
 
 /* ========== CRYSTALS ========== */
-async function loadCrystals() {
+let crystalsScreenLoaded = false;
+
+function renderCrystalsButtons() {
   const lang = localStorage.getItem(LS.lang) || 'ru';
+  const container = $('crystals-buttons');
+  if (!container) return;
+  container.innerHTML = '';
+  CRYSTALS_BUTTONS.forEach(item => {
+    const b = document.createElement('button');
+    b.className = 'btn btn--primary btn--full';
+    b.innerHTML = i18n[lang].buyCrystalsBtn.replace('{crystals}', formatNumber(item.crystals)).replace('{price}', formatNumber(item.price));
+    b.onclick = () => buyCrystals(item.crystals, item.price);
+    container.appendChild(b);
+  });
+}
+
+async function loadCrystals() {
   const loading = $('crystals-loading');
   const content = $('crystals-content');
+  if (crystalsScreenLoaded) {
+    if ($('crystals-now')) $('crystals-now').textContent = formatNumber(currentCrystals);
+    renderCrystalsButtons();
+    if (content) content.hidden = false;
+    if (loading) loading.hidden = true;
+    return;
+  }
   if (loading) loading.hidden = false;
   if (content) content.hidden = true;
   try {
     currentCrystals = await fetchCrystals();
     $('crystals-now').textContent = formatNumber(currentCrystals);
-    const container = $('crystals-buttons');
-    container.innerHTML = '';
-    CRYSTALS_BUTTONS.forEach(item => {
-      const b = document.createElement('button');
-      b.className = 'btn btn--primary btn--full';
-      b.innerHTML = i18n[lang].buyCrystalsBtn.replace('{crystals}', formatNumber(item.crystals)).replace('{price}', formatNumber(item.price));
-      b.onclick = () => buyCrystals(item.crystals, item.price);
-      container.appendChild(b);
-    });
+    renderCrystalsButtons();
+    crystalsScreenLoaded = true;
     if (content) content.hidden = false;
   } catch (error) {
     console.warn('Failed to load crystals screen:', error);
@@ -5517,7 +5541,7 @@ $('admin-block-user').onclick = () => {
       showPreloader();
       if (!adminGuard('banToken', token)) return;
       const expiresAt = durationDays == null ? '' : new Date(Date.now() + durationDays * 86400000).toISOString();
-      await updateVariable('BanForever', { value: token, reason, adminName: getAdminDisplayName(), adminNameHidden: localStorage.getItem('hideAdminNameOnBan') === 'true', durationDays, issuedAt: new Date().toISOString(), expiresAt: expiresAt || null });
+      await updateVariable('BanForever', { value: token, reason, adminName: getAdminDisplayName(), issuedByTelegramId: String(getCurrentAdmin()?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id || ''), adminNameHidden: localStorage.getItem('hideAdminNameOnBan') === 'true', durationDays, issuedAt: new Date().toISOString(), expiresAt: expiresAt || null });
       recordAdminAction((ADMINS || []).some(admin => admin.admin_token === token) ? 'banAdmin' : 'banToken');
       window.BuyAdWarnings?.recordPunishmentIssued('account_ban', token, reason, durationDays, expiresAt);
     } catch (e) {
@@ -5695,6 +5719,7 @@ $('admin-ban-create-edit').onclick = () => {
         value,
         reason: reason.value.trim(),
         adminName: isNameHidden ? '' : getAdminDisplayName(),
+        issuedByTelegramId: String(getCurrentAdmin()?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id || ''),
         adminNameHidden: isNameHidden,
         durationDays,
         issuedAt: new Date().toISOString(),
