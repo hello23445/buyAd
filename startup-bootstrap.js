@@ -296,6 +296,49 @@
       return;
     }
 
+    // Restore the saved Telegram Mini App size before continuing startup.
+    try {
+      const savedSize = localStorage.getItem('appSize') || 'normal';
+      const isiPhone = /iPhone/i.test(navigator.userAgent);
+      if (savedSize === 'fullscreen') {
+        if (typeof tg?.requestFullscreen === 'function') tg.requestFullscreen();
+        else if (typeof tg?.web_app_request_fullscreen === 'function') tg.web_app_request_fullscreen();
+        else if (typeof tg?.request_fullscreen === 'function') tg.request_fullscreen();
+        if (isiPhone) document.body.classList.add('iphone-fullscreen');
+      } else {
+        if (typeof tg?.exitFullscreen === 'function') tg.exitFullscreen();
+        else if (typeof tg?.exit_fullscreen === 'function') tg.exit_fullscreen();
+        else if (typeof tg?.exitFullScreen === 'function') tg.exitFullScreen();
+        if (isiPhone) document.body.classList.remove('iphone-fullscreen');
+      }
+    } catch (error) { log('Could not restore saved app size:', error); }
+
+    // Preload account counters and payment availability on the lightweight entry page.
+    const startupUserId = String(telegramId || localStorage.getItem('fallbackUserId') || '');
+    const gasEnabled = parsePublicValue(publicConfigText, 'GASESES') !== 'no';
+    const paymentStatus = parsePublicValue(publicConfigText, 'Purchases2') === 'no' ? 'disabled' : 'enabled';
+    localStorage.setItem('buyAdPaymentsStatus', paymentStatus);
+    if (startupUserId && gasEnabled) {
+      const safeJsonResponse = async url => {
+        const response = await fetch(url, { cache: 'no-store' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+      };
+      const [crystalResult, pendingResult, adsResult] = await Promise.allSettled([
+        safeJsonResponse(GAS_SYS_URL + '?action=getUserCrystals&userID=' + encodeURIComponent(startupUserId)),
+        safeJsonResponse(GAS_SYS_URL + '?action=getMyPending&userID=' + encodeURIComponent(startupUserId)),
+        safeJsonResponse(GAS_ADS_URL + '?action=getMyAds&userID=' + encodeURIComponent(startupUserId))
+      ]);
+      if (crystalResult.status === 'fulfilled' && Number.isFinite(Number(crystalResult.value?.crystals))) {
+        localStorage.setItem('crystals', String(Number(crystalResult.value.crystals)));
+      }
+      if (pendingResult.status === 'fulfilled' && adsResult.status === 'fulfilled') {
+        const pending = Array.isArray(pendingResult.value) ? pendingResult.value.length : 0;
+        const approved = Array.isArray(adsResult.value) ? adsResult.value.filter(ad => (ad.status || 'approved') !== 'rejected').length : 0;
+        localStorage.setItem('adsCount', String(pending + approved));
+      }
+    }
+
     // 3. Process Telegram startapp referral registration before the Users row is initialized.
     text(window.__buyAdStartupMessages.referral);
     try {
