@@ -393,12 +393,16 @@ function submitAppeal_(user, userToken, payload) {
     const reason = String(payload.explanation || '');
     if (reason.length > 500) throw new Error('Объяснение не должно превышать 500 символов.');
     const entry = active.entry && typeof active.entry === 'object' ? active.entry : {};
-    const hiddenAdmin = entry.adminNameHidden === true;
-    const issuerId = String(entry.issuedByTelegramId || entry.issued_by_telegram_id || entry.adminTelegramId || entry.admin_telegram_id || (typeof entry.issuedBy === 'string' && /^\\d+$/.test(entry.issuedBy) ? entry.issuedBy : '') || '').trim();
-    const adminName = hiddenAdmin ? 'Скрыто' : resolveAdminName_(entry.adminName || entry.admin_name || entry.issuedByName || entry.issued_by_name || '', issuerId || (typeof entry.issuedBy === 'string' ? entry.issuedBy : ''));
+    const issuerId = String(entry.issuedByTelegramId || entry.issued_by_telegram_id || entry.adminTelegramId || entry.admin_telegram_id || entry.issuedById || entry.issued_by || (typeof entry.issuedBy === 'string' && /^\\d+$/.test(entry.issuedBy) ? entry.issuedBy : '') || '').trim();
+    // Appeal notifications always identify the issuing administrator, even if their
+    // public name was hidden on the user's blocked screen.
+    const adminName = resolveAdminName_(entry.adminName || entry.admin_name || entry.issuedByName || entry.issued_by_name || '', issuerId || (typeof entry.issuedBy === 'string' ? entry.issuedBy : ''));
     const durationRaw = String(entry.duration || entry.period || entry.expiresIn || '');
     const expiresRaw = entry.expiresAt || entry.expires_at || entry.until || '';
-    const isForever = /навсегда|forever|permanent/i.test(durationRaw) || /навсегда|forever|permanent/i.test(String(expiresRaw));
+    const isForever = entry.durationDays === null || entry.durationDays === '' ||
+      /навсегда|forever|permanent/i.test(durationRaw) ||
+      /навсегда|forever|permanent/i.test(String(expiresRaw)) ||
+      (!expiresRaw && !entry.durationDays && !entry.expiresIn && !entry.period);
     const duration = durationRaw || (isForever || !expiresRaw ? 'Навсегда' : 'До ' + formatAppealDate_(expiresRaw));
     const issuedAtRaw = entry.createdAt || entry.created_at || entry.issuedAt || entry.issued_at || entry.date || entry.timestamp || '';
     const issuedAt = issuedAtRaw ? formatAppealDate_(issuedAtRaw) : 'Не указана';
