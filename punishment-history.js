@@ -233,7 +233,7 @@
     const identityType = row.targetType === 'telegramId'
       ? tx('Telegram ID', 'Telegram ID')
       : row.targetType === 'ip'
-        ? tx('IP-адрес', 'IP address')
+        ? tx('Адрес', 'Address')
         : tx('Токен', 'Token');
     const identity = row.targetIdentifier || row.targetToken || row.targetTelegramId || row.targetIp || '';
     const expiry = row.expiresAt || row.removeAt || row.lockUntil;
@@ -241,7 +241,7 @@
       ? (expiry ? tx('До указанной даты', 'Until the listed date') : tx('Бессрочно', 'Indefinite'))
       : String(row.durationDays) + ' ' + tx('дн.', 'days');
     const adminName = row.adminNameHidden
-      ? tx('Скрыто администратором', 'Hidden by administrator')
+      ? tx('Скрыто', 'Hidden')
       : (row.adminName || tx('Не указан', 'Not provided'));
     const reason = row.reason || tx('Не указана', 'Not specified');
     const lines = [
@@ -263,9 +263,6 @@
         lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Снял', 'Removed by')) + '</span><strong>' + escapeHtml(row.removedByName) + '</strong></div>');
       } else if (row.removedByTelegramId && row.removedByTelegramId !== telegramId()) {
         lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Telegram ID снявшего', 'Remover Telegram ID')) + '</span><strong>' + escapeHtml(row.removedByTelegramId) + '</strong></div>');
-      }
-      if (row.removalReason) {
-        lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Комментарий к снятию', 'Removal note')) + '</span><strong>' + escapeHtml(row.removalReason) + '</strong></div>');
       }
     } else if (!active) {
       lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Статус', 'Status')) + '</span><strong>' + escapeHtml(tx('Срок действия истёк', 'The restriction has expired')) + '</strong></div>');
