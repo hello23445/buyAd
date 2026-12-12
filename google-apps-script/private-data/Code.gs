@@ -337,7 +337,7 @@ function historyRecordFromEntry_(listName, entry, admin, useCurrentTime) {
     reason: String(value.reason || value.reasonText || value.description || ''),
     issuedAt: String(value.issuedAt || value.timestamp || (useCurrentTime ? new Date().toISOString() : '')),
     expiresAt: String(value.expiresAt || value.removeAt || value.lockUntil || ''),
-    durationDays: value.durationDays == null ? null : value.durationDays,
+    durationDays: value.durationDays == null ? (listName === 'UserWarnings' ? (value.lockUntil ? 5 : 2) : null) : value.durationDays,
     count: value.count == null ? '' : value.count,
     adminName: String(value.adminName || value.issuedByName || (admin && admin.admin_name) || ''),
     adminNameHidden: value.adminNameHidden === true || value.admin_name_hidden === true,
