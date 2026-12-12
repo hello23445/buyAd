@@ -41,6 +41,11 @@ function doGet(e) {
       result = { ok: true, result: mutatePunishment_(admin, action, payload) };
     } else if (action === 'submitAppeal') {
       const payload = JSON.parse(String(p.payload || '{}'));
+      try {
+        const parsedIPs = JSON.parse(String(p.userIPs || '[]'));
+        payload.userIPs = Array.isArray(parsedIPs) ? parsedIPs : [];
+      } catch (_) { payload.userIPs = []; }
+      payload.userIp = String(p.userIp || payload.userIp || '');
       result = submitAppeal_(user, String(p.userToken || ''), payload);
     } else if (action === 'sendAdNotification') {
       const payload = JSON.parse(String(p.payload || '{}'));
