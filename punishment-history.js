@@ -9,7 +9,8 @@
     loading: false,
     error: '',
     nextRefreshAt: 0,
-    preloaded: false
+    preloaded: false,
+    appealInfo: null
   };
   let screen = null;
   let list = null;
@@ -201,6 +202,12 @@
       render();
     });
     list.addEventListener('click', event => {
+      const infoButton = event.target.closest('.punishment-history__appeal-info');
+      if (infoButton) {
+        const row = state.records.find(item => String(item.id || item.warningId || '') === String(infoButton.dataset.appealId || ''));
+        if (row && state.appealInfo) openAppealInfoModal(state.appealInfo);
+        return;
+      }
       const appealButton = event.target.closest('.punishment-history__appeal');
       if (appealButton) {
         const row = state.records.find(item => String(item.id || item.warningId || '') === String(appealButton.dataset.appealId || ''));
@@ -299,9 +306,12 @@
     } else if (!active) {
       lines.push('<div class="punishment-history__detail"><span>' + escapeHtml(tx('Статус', 'Status')) + '</span><strong>' + escapeHtml(tx('Срок действия истёк', 'The restriction has expired')) + '</strong></div>');
     }
+    const appealSubmitted = !!state.appealInfo && appealMatchesRow(state.appealInfo, row);
     const actions = active
       ? '<div class="punishment-history__actions">' +
-          '<button type="button" class="btn btn--primary punishment-history__appeal" data-appeal-id="' + escapeHtml(row.id || row.warningId || '') + '">' + escapeHtml(tx('Подать апелляцию', 'Submit an appeal')) + '</button>' +
+          (appealSubmitted
+            ? '<button type="button" class="btn btn--primary punishment-history__appeal-info" data-appeal-id="' + escapeHtml(row.id || row.warningId || '') + '">' + escapeHtml(tx('Информация о апелляции', 'Appeal information')) + '</button>'
+            : '<button type="button" class="btn btn--primary punishment-history__appeal" data-appeal-id="' + escapeHtml(row.id || row.warningId || '') + '">' + escapeHtml(tx('Подать апелляцию', 'Submit an appeal')) + '</button>') +
           (type === 'warning' && row.warningId
             ? '<button type="button" class="btn btn--ghost punishment-history__remove-warning" data-warning-id="' + escapeHtml(row.warningId) + '">' + escapeHtml(tx('Удалить предупреждение за 250💎', 'Remove warning for 250💎')) + '</button>'
             : '') +
@@ -350,6 +360,115 @@
       return;
     }
     list.innerHTML = visible.map(recordCard).join('');
+  }
+
+  function appealMatchesRow(appeal, row) {
+    if (!appeal || !row) return false;
+    const source = String(row.sourceList || (typeOf(row) === 'warning' ? 'UserWarnings' : ''));
+    const appealSource = String(appeal.sourceList || '');
+    if (appealSource && source && appealSource !== source) return false;
+    const warningId = String(row.warningId || (typeOf(row) === 'warning' ? row.id : '') || '');
+    if (warningId && appeal.warningId && warningId === String(appeal.warningId)) return true;
+    const identifier = String(row.targetIdentifier || row.targetToken || row.targetTelegramId || row.targetIp || '');
+    if (identifier && appeal.targetIdentifier && identifier === String(appeal.targetIdentifier)) {
+      const rowDate = Date.parse(row.issuedAt || '');
+      const appealDate = Date.parse(appeal.issuedAt || '');
+      return !rowDate || !appealDate || Math.abs(rowDate - appealDate) < 60000;
+    }
+    return !appealSource && appeal.type === typeOf(row) && String(appeal.entryValue || '') === identifier;
+  }
+
+  function saveAppealInfoLocally(info) {
+    try { localStorage.setItem('buyAdPunishmentAppealInfo', JSON.stringify(info)); } catch (_) {}
+  }
+
+  async function copyAppealText(value) {
+    const text = String(value == null ? '' : value);
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+        document.body.appendChild(field);
+        field.focus();
+        field.select();
+        const copied = document.execCommand('copy');
+        field.remove();
+        if (!copied) throw new Error('copy failed');
+      }
+      window.openModal?.(tx('Скопировано', 'Copied'), tx('Информация скопирована.', 'Information copied.'), [
+        { text: 'OK', class: 'btn btn--primary' }
+      ]);
+    } catch (_) {
+      window.openModal?.(tx('Не удалось скопировать', 'Could not copy'), tx('Скопируйте текст вручную.', 'Please copy the text manually.'));
+    }
+  }
+
+  function openAppealInfoModal(appeal) {
+    const fields = [
+      [tx('Номер апелляции', 'Appeal number'), appeal.appealNumber || '—'],
+      [tx('Дата подачи', 'Submitted at'), formatDate(appeal.submittedAt)],
+      [tx('Наказание', 'Punishment'), appeal.punishmentTarget || tx('Не указано', 'Not provided')],
+      [tx('Причина наказания', 'Punishment reason'), appeal.punishmentReason || tx('Не указана', 'Not provided')],
+      [tx('Кем выдано', 'Issued by'), appeal.adminIdentity || appeal.adminName || tx('Не указано', 'Not provided')],
+      [tx('Дата выдачи', 'Issued at'), appeal.issuedAt ? formatDate(appeal.issuedAt) : tx('Не указана', 'Not provided')],
+      [tx('Срок действия', 'Duration'), appeal.duration || tx('Не указан', 'Not provided')],
+      [tx('Срок окончания', 'Expires at'), appeal.expiresAt ? formatDate(appeal.expiresAt) : tx('Не указан', 'Not provided')],
+      [tx('Объяснение', 'Explanation'), appeal.explanation || tx('Не предоставлено', 'Not provided')]
+    ];
+    const body = document.createElement('div');
+    body.className = 'stack-sm';
+    fields.forEach(([label, value]) => {
+      const line = document.createElement('div');
+      line.className = 'punishment-history__detail';
+      const content = document.createElement('div');
+      content.style.cssText = 'min-width:0;overflow-wrap:anywhere;';
+      const title = document.createElement('strong');
+      title.textContent = label;
+      const text = document.createElement('div');
+      text.textContent = String(value);
+      text.style.cssText = 'overflow-wrap:anywhere;';
+      content.append(title, text);
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'btn btn--ghost';
+      copy.textContent = tx('Скопировать', 'Copy');
+      copy.addEventListener('click', () => copyAppealText(String(value)));
+      line.append(content, copy);
+      body.appendChild(line);
+    });
+    const allText = fields.map(([label, value]) => label + ': ' + value).join('\n');
+    window.openModal?.(tx('Информация об апелляции', 'Appeal information'), body, [
+      { text: tx('Скопировать всё', 'Copy all'), class: 'btn btn--ghost', onClick: () => copyAppealText(allText) },
+      { text: 'OK', class: 'btn btn--primary' }
+    ]);
+  }
+
+  async function loadAppealInfo() {
+    try {
+      const api = window.BuyAdPrivateData;
+      if (!api || typeof api.call !== 'function') return;
+      const response = await api.call('getMyAppealInfo');
+      if (response && response.ok === true && response.appeal) {
+        state.appealInfo = response.appeal;
+        saveAppealInfoLocally(response.appeal);
+      } else if (!state.appealInfo) {
+        try {
+          const cached = JSON.parse(localStorage.getItem('buyAdPunishmentAppealInfo') || 'null');
+          if (cached) state.appealInfo = cached;
+        } catch (_) {}
+      }
+      render();
+    } catch (error) {
+      console.warn('BuyAd appeal info load failed:', error);
+      if (!state.appealInfo) {
+        try {
+          state.appealInfo = JSON.parse(localStorage.getItem('buyAdPunishmentAppealInfo') || 'null');
+        } catch (_) {}
+      }
+    }
   }
 
   function openAppealModal(row) {
@@ -446,20 +565,24 @@
       });
       if (!response || response.ok !== true) throw new Error(response?.error || tx('Не удалось отправить апелляцию.', 'Could not submit appeal.'));
       const result = response.result || response;
-      const info = document.createElement('div');
-      info.className = 'stack-sm';
-      const p = document.createElement('p');
-      p.textContent = result.alreadySubmitted
-        ? tx('Апелляция на это наказание уже подана.', 'An appeal for this punishment has already been submitted.')
-        : tx('Ваша апелляция успешно отправлена.', 'Your appeal has been submitted.');
-      const numberLine = document.createElement('p');
-      numberLine.textContent = tx('Номер апелляции: ', 'Appeal number: ') + (result.appealNumber || '—');
-      const dateLine = document.createElement('p');
-      dateLine.textContent = tx('Дата подачи: ', 'Submitted: ') + formatDate(result.submittedAt || new Date().toISOString());
-      info.append(p, numberLine, dateLine);
-      window.openModal?.(tx('Информация об апелляции', 'Appeal information'), info, [
-        { text: 'OK', class: 'btn btn--primary' }
-      ]);
+      state.appealInfo = result.appealInfo || {
+        appealNumber: result.appealNumber || '',
+        submittedAt: result.submittedAt || new Date().toISOString(),
+        sourceList: row.sourceList || (typeOf(row) === 'warning' ? 'UserWarnings' : ''),
+        type: typeOf(row),
+        warningId: row.warningId || (typeOf(row) === 'warning' ? row.id : ''),
+        targetIdentifier: row.targetIdentifier || '',
+        targetType: row.targetType || '',
+        punishmentTarget: categoryLabel(typeOf(row), row),
+        punishmentReason: row.reason || '',
+        issuedAt: row.issuedAt || '',
+        duration: row.durationDays == null ? (row.expiresAt ? tx('До указанной даты', 'Until listed date') : tx('Бессрочно', 'Indefinite')) : String(row.durationDays) + ' ' + tx('дн.', 'days'),
+        expiresAt: row.expiresAt || row.removeAt || row.lockUntil || '',
+        explanation: text
+      };
+      saveAppealInfoLocally(state.appealInfo);
+      render();
+      openAppealInfoModal(state.appealInfo);
     } catch (error) {
       window.openModal?.(tx('Ошибка отправки апелляции', 'Appeal submission failed'), error?.message || String(error));
     } finally {
@@ -532,6 +655,7 @@
       });
       state.records = records;
       state.error = '';
+      await loadAppealInfo();
     } catch (error) {
       state.error = error?.message || String(error);
     } finally {
