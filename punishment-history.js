@@ -357,7 +357,7 @@
     body.className = 'stack-sm';
     const hint = document.createElement('p');
     hint.className = 'hint';
-    hint.textContent = tx('Опишите обстоятельства и объясните, почему наказание следует пересмотреть. Максимум 500 символов.', 'Explain the circumstances and why the punishment should be reviewed. Maximum 500 characters.');
+    hint.textContent = tx('Объяснение необязательно. При желании опишите обстоятельства. Максимум 500 символов.', 'An explanation is optional. You may describe the circumstances if you wish. Maximum 500 characters.');
     const textarea = document.createElement('textarea');
     textarea.className = 'textarea';
     textarea.rows = 5;
