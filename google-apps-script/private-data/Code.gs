@@ -63,6 +63,8 @@ function doGet(e) {
       const admin = requireAdmin_(user);
       const payload = JSON.parse(String(p.payload || '{}'));
       result = { ok: true, result: mutatePunishment_(admin, action, payload) };
+    } else if (action === 'getMyAppealInfo') {
+      result = { ok: true, appeal: getMyAppealInfo_(user) };
     } else if (action === 'submitAppeal') {
       const payload = JSON.parse(String(p.payload || '{}'));
       try {
@@ -687,7 +689,9 @@ function submitAppeal_(user, userToken, payload) {
       const issuedMatch = !requested.issuedAt || !issued || issued === String(requested.issuedAt) ||
         (Date.parse(issued) && Date.parse(String(requested.issuedAt)) &&
           Math.abs(Date.parse(issued) - Date.parse(String(requested.issuedAt))) < 60000);
-      return (idMatch || identifierMatch) && reasonMatch && issuedMatch;
+      // Candidates in warningRows are already scoped to the authenticated user.
+      // An exact warning ID is authoritative; legacy history text/date fields may differ.
+      return idMatch || (identifierMatch && reasonMatch && issuedMatch);
     }) : null;
     // Some old history rows have a generated history UUID instead of the original
     // warning ID. In that case resolve against the authenticated user's live warning.
@@ -707,7 +711,11 @@ function submitAppeal_(user, userToken, payload) {
         const ownerMatches = belongsToCurrentUser(value) ||
           (requested.targetType === 'token' && String(value.token || value.userToken || value.user_token || '') === requestedIdentifier) ||
           (requested.targetType === 'telegramId' && String(value.telegramId || value.telegramID || value.userId || value.user_id || '') === requestedIdentifier);
-        return ownerMatches && requestedDateMatches && reasonMatches;
+        const identifierMatches = requestedIdentifier && (
+          String(value.token || value.userToken || value.user_token || '') === requestedIdentifier ||
+          String(value.telegramId || value.telegramID || value.userId || value.user_id || '') === requestedIdentifier
+        );
+        return ownerMatches && (requestedDateMatches && reasonMatches || identifierMatches);
       }).sort((a, b) => Date.parse(b.issuedAt || b.timestamp || b.createdAt || 0) - Date.parse(a.issuedAt || a.timestamp || a.createdAt || 0));
       if (userWarnings.length) active = { type: 'warning', sourceList: 'UserWarnings', label: 'Предупреждение', entry: userWarnings[0] };
     }
@@ -738,7 +746,7 @@ function submitAppeal_(user, userToken, payload) {
       let saved;
       try { saved = JSON.parse(existing); } catch (_) { saved = null; }
       if (saved && saved.appealNumber && saved.punishmentSignature === punishmentSignature) {
-        return { ok: true, alreadySubmitted: true, appealNumber: saved.appealNumber, submittedAt: saved.submittedAt || '' };
+        return { ok: true, alreadySubmitted: true, appealNumber: saved.appealNumber, submittedAt: saved.submittedAt || '', appealInfo: saved.appealInfo || null };
       }
       // A different active punishment starts a new appeal cycle.
       properties.deleteProperty(key);
@@ -808,10 +816,60 @@ function submitAppeal_(user, userToken, payload) {
     const chatId = String(properties.getProperty('BUYAD_APPEALS_CHAT_ID') || properties.getProperty('BUYAD_NOTIFICATION_CHAT_ID') || '').trim();
     if (!chatId) throw new Error('Не настроен чат для получения апелляций (BUYAD_APPEALS_CHAT_ID).');
     telegramBotRequest_('sendMessage', { chat_id: chatId, text: message, parse_mode: 'HTML', disable_web_page_preview: true });
-    properties.setProperty(key, JSON.stringify({ appealNumber, type: active.type, punishmentSignature, token: String(userToken || ''), telegramId: String(user.id), userIPs, entryValue: entryValue_(active.entry), submittedAt: new Date().toISOString() }));
-    return { ok: true, alreadySubmitted: false, appealNumber, submittedAt: submittedAt.toISOString() };
+    const appealInfo = {
+      appealNumber,
+      submittedAt: submittedAt.toISOString(),
+      sourceList: active.sourceList,
+      type: active.type,
+      warningId: String(entry.id || entry.warningId || ''),
+      targetIdentifier: String(requested.targetIdentifier || entryValue_(entry) || ''),
+      targetType: String(requested.targetType || (active.type === 'warning' ? (entry.token ? 'token' : 'telegramId') : active.type)),
+      entryValue: entryValue_(entry),
+      punishmentTarget: appealTarget,
+      punishmentReason: reasonText,
+      adminIdentity,
+      adminName,
+      issuedAt: issuedAtRaw,
+      duration,
+      expiresAt: expiresRaw,
+      explanation: reason || '',
+      userTelegramId: String(user.id),
+      userToken: String(userToken || ''),
+      userIp,
+      ipHistory,
+      adsCount,
+      crystals,
+      accountStatus: String(payload.accountStatus || status),
+      activeWarnings: warnings
+    };
+    properties.setProperty(key, JSON.stringify({
+      appealNumber, type: active.type, sourceList: active.sourceList, warningId: appealInfo.warningId,
+      punishmentSignature, token: String(userToken || ''), telegramId: String(user.id), userIPs,
+      entryValue: entryValue_(active.entry), submittedAt: submittedAt.toISOString(), appealInfo
+    }));
+    return { ok: true, alreadySubmitted: false, appealNumber, submittedAt: submittedAt.toISOString(), appealInfo };
   } finally {
     lock.releaseLock();
+  }
+}
+
+function getMyAppealInfo_(user) {
+  const key = 'BUYAD_APPEAL_' + String(user && user.id || '');
+  const raw = PropertiesService.getScriptProperties().getProperty(key);
+  if (!raw) return null;
+  try {
+    const saved = JSON.parse(raw);
+    if (!saved || String(saved.telegramId || '') !== String(user.id)) return null;
+    return saved.appealInfo || {
+      appealNumber: saved.appealNumber || '',
+      submittedAt: saved.submittedAt || '',
+      sourceList: saved.sourceList || '',
+      type: saved.type || '',
+      warningId: saved.warningId || '',
+      entryValue: saved.entryValue || ''
+    };
+  } catch (_) {
+    return null;
   }
 }
 
