@@ -219,6 +219,14 @@
     try { window.dispatchEvent(new CustomEvent('buyad:user-warnings-updated', { detail: { rows } })); } catch (_) {}
     return persist;
   };
+  async function saveWarningHistory(operation, warning, ownRemoval = false) {
+    if (!warning || !window.BuyAdPrivateData || typeof window.BuyAdPrivateData.call !== 'function') return false;
+    const action = ownRemoval ? 'removeMyWarningHistory' : 'recordWarningHistory';
+    const payload = ownRemoval ? { entry: warning } : { operation, entry: warning };
+    const response = await window.BuyAdPrivateData.call(action, payload);
+    if (!response || response.ok !== true) throw new Error(response?.error || 'Не удалось сохранить историю предупреждений.');
+    return true;
+  }
     const readLogRows = () => safeRead(USER_LOG_KEY);
   const logUser = () => {};
   const logAdmin = () => {};
@@ -693,6 +701,10 @@
     }
 
     try { await writeWarnings(rows); } catch (error) { safeWrite(WARN_KEY, originalRows); return { error: (currentLang() === 'ru' ? 'Варн не сохранён в GitHub: ' : 'Warning was not saved to GitHub: ') + (error.message || error) }; }
+    for (const warning of created) {
+      try { await saveWarningHistory('issue', warning); }
+      catch (historyError) { console.error('Не удалось записать выдачу предупреждения в историю:', historyError); }
+    }
     if (targetAdmin && currentLevel() === 4) recordAdminWarningDailyCount('issued');
     const finalCount = current.length + amount;
     const details = {
@@ -781,6 +793,8 @@
       });
     }
     try { await writeWarnings(remaining); } catch (error) { safeWrite(WARN_KEY, originalRows); return { error: (currentLang() === 'ru' ? 'Снятие предупреждения не сохранено в GitHub: ' : 'Warning removal was not saved to GitHub: ') + (error.message || error) }; }
+    try { await saveWarningHistory('remove', removedWarning); }
+    catch (historyError) { console.error('Не удалось записать снятие предупреждения в историю:', historyError); }
     if (targetAdmin && actorLevel === 4) recordAdminWarningDailyCount('removed');
     const details = {
       targetToken: target.token || '',
@@ -1075,6 +1089,8 @@
     const rows = latest.filter(row => String(row?.id || '') !== String(warningId));
     try {
       await writeWarnings(rows);
+      try { await saveWarningHistory('remove', warning, true); }
+      catch (historyError) { console.error('Не удалось записать самостоятельное снятие предупреждения в историю:', historyError); }
       safeWriteCache(WARN_KEY, rows);
       refresh();
       renderWarningsScreen();
@@ -1236,7 +1252,13 @@
 
   function install() {
     createWarningScreen();
-    document.getElementById('settings-nav-warnings')?.addEventListener('click', openWarningsScreen);
+    document.getElementById('settings-nav-warnings')?.addEventListener('click', () => {
+      if (window.BuyAdPunishmentHistory && typeof window.BuyAdPunishmentHistory.open === 'function') {
+        window.BuyAdPunishmentHistory.open('warnings');
+      } else {
+        openWarningsScreen();
+      }
+    });
     addAdminButtons();
     applyLanguage();
     updateAdminButtonVisibility();
@@ -1334,7 +1356,8 @@
     recordIpHistory,
     cleanupWarnings,
     applyLanguage,
-    openWarningsScreen
+    openWarningsScreen,
+    loadCloudWarnings
   };
 
   if (document.readyState === 'loading') {
