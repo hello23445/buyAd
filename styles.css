@@ -2931,3 +2931,8 @@ body.theme-light .blocked-identifiers { border-color:#e5e9f1; }
     gap: 8px;
   }
 }
+
+
+/* Punishment history actions */
+.punishment-history__actions { display:flex; flex-direction:column; gap:8px; margin-top:4px; }
+.punishment-history__actions .btn { width:100%; }
