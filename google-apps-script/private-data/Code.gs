@@ -396,7 +396,7 @@ function submitAppeal_(user, userToken, payload) {
     const issuerId = String(entry.issuedByTelegramId || entry.issued_by_telegram_id || entry.adminTelegramId || entry.admin_telegram_id || entry.issuedById || entry.issued_by || (typeof entry.issuedBy === 'string' && /^\\d+$/.test(entry.issuedBy) ? entry.issuedBy : '') || '').trim();
     // Appeal notifications always identify the issuing administrator, even if their
     // public name was hidden on the user's blocked screen.
-    const adminName = resolveAdminName_(entry.adminName || entry.admin_name || entry.issuedByName || entry.issued_by_name || '', issuerId || (typeof entry.issuedBy === 'string' ? entry.issuedBy : ''));
+    const adminName = resolveAdminName_(entry.adminName || entry.admin_name || entry.issuedByName || entry.issued_by_name || '', issuerId || (typeof entry.issuedBy === 'string' ? entry.issuedBy : ''), entry.adminToken || entry.admin_token || entry.issuedByToken || entry.issued_by_token || '');
     const durationRaw = String(entry.duration || entry.period || entry.expiresIn || '');
     const expiresRaw = entry.expiresAt || entry.expires_at || entry.until || '';
     const isForever = entry.durationDays === null || entry.durationDays === '' ||
@@ -456,11 +456,12 @@ function escapeTelegramHtml_(value) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function resolveAdminName_(name, telegramId) {
+function resolveAdminName_(name, telegramId, adminToken) {
   const directName = String(name || '').trim();
   if (directName && !/^\\d+$/.test(directName)) return directName;
-  const id = String(telegramId || directName || '').trim();
-  if (!id) return 'Не указано';
+  const id = String(telegramId || '').trim();
+  const token = String(adminToken || '').trim();
+  if (!id && !token) return 'Не указано';
   try {
     const properties = PropertiesService.getScriptProperties();
     const propertyRaw = String(properties.getProperty('BUYAD_ADMIN_REGISTRY_JSON') || '').trim();
@@ -470,7 +471,9 @@ function resolveAdminName_(name, telegramId) {
     const admin = admins.find(item => {
       const ids = [item.telegram_id, item.telegramId, item.admin_telegram_id, item.adminTelegramId, item.user_id, item.userId]
         .filter(Boolean).map(value => String(value).trim());
-      return ids.includes(id);
+      const tokens = [item.admin_token, item.adminToken, item.token]
+        .filter(Boolean).map(value => String(value).trim());
+      return (id && ids.includes(id)) || (token && tokens.includes(token));
     });
     return String(admin && (admin.admin_name || admin.adminName || admin.name || admin.full_name || admin.fullName) || 'Не указано');
   } catch (_) {
