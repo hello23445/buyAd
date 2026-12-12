@@ -10,6 +10,7 @@
 - E2: JSON array for BlockedUsersIPadresses
 - F2: JSON array for UserWarnings
 - G2: private admin registry JSON, e.g. `{"admins":[{"telegram_id":"YOUR_TELEGRAM_ID","admin_name":"Главный администратор","admin_level":5,"permissions":{}}]}`
+- H2: private JSON array for punishment history. Leave empty on first setup; the script treats an empty cell as `[]` and fills it as sanctions are issued/removed.
 
 The five data cells B2:F2 must contain valid JSON arrays. An empty cell means [].
 
