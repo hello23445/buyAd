@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T15:21:37.314Z",
+  "updatedAt": "2026-12-12T15:22:35.076Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -470,6 +470,19 @@
           "adminName": "",
           "adminNameHidden": true,
           "adminLevel": 0
+        },
+        {
+          "id": "ads_restriction:7654234598:1797088955076",
+          "kind": "ads_restriction",
+          "identifier": "7654234598",
+          "identifierType": "telegram_id",
+          "issuedAt": "2026-12-12T15:22:35.076Z",
+          "expiresAt": "",
+          "durationDays": null,
+          "reason": "W",
+          "adminName": "",
+          "adminNameHidden": true,
+          "adminLevel": 5
         }
       ],
       "lastSeenToken": "SWU70ORIG81JW3JZ"
