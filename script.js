@@ -1843,6 +1843,7 @@ async function applyRuntimeBlockings() {
         const langVal = b.dataset.value;
         localStorage.setItem(LS.lang, langVal);
         applyLang(langVal);
+        renderBlockedScreenDetails(langVal);
       };
     });
     setBlockedMainMenuControls(true);
