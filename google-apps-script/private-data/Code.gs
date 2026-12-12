@@ -21,8 +21,12 @@ function doGet(e) {
   let result;
   try {
     const initData = String(p.initData || '');
-    const user = verifyTelegramInitData_(initData);
     const action = String(p.action || '');
+    // Read-only restriction checks and user appeal submission may happen after
+    // the Mini App has remained open for a while. Keep signature verification,
+    // but allow these non-admin actions a longer freshness window.
+    const initDataMaxAge = ['getMyRestrictions', 'submitAppeal'].includes(action) ? 86400 : 3600;
+    const user = verifyTelegramInitData_(initData, initDataMaxAge);
     if (action === 'getMyRestrictions') {
       let userIPs = [];
       try {
@@ -68,7 +72,7 @@ function doGet(e) {
   return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
 }
 
-function verifyTelegramInitData_(initData) {
+function verifyTelegramInitData_(initData, maxAgeSeconds) {
   if (!initData) throw new Error('Отсутствуют данные авторизации Telegram.');
   const params = {};
   initData.split('&').forEach(part => {
@@ -90,7 +94,8 @@ function verifyTelegramInitData_(initData) {
   if (!constantTimeEqual_(calculated, hash.toLowerCase())) throw new Error('Неверная подпись Telegram.');
   const authDate = Number(params.auth_date || 0);
   const now = Math.floor(Date.now() / 1000);
-  if (!authDate || now - authDate > 3600 || authDate - now > 60) throw new Error('Срок авторизации Telegram истёк.');
+  const allowedAge = Number(maxAgeSeconds) > 0 ? Number(maxAgeSeconds) : 3600;
+  if (!authDate || now - authDate > allowedAge || authDate - now > 60) throw new Error('Срок авторизации Telegram истёк. Закройте и заново откройте приложение в Telegram.');
   let user;
   try { user = JSON.parse(params.user || '{}'); } catch (_) { user = {}; }
   if (!user.id) throw new Error('Telegram не передал ID пользователя.');
@@ -413,6 +418,7 @@ function submitAppeal_(user, userToken, payload) {
       '2. Токен пользователя: <code>' + escapeTelegramHtml_(userToken || 'Не указан') + '</code>',
       '3. IP-адрес пользователя: <code>' + escapeTelegramHtml_(userIp) + '</code>',
       '4. История адресов пользователя: ' + ipHistory,
+      ...(active.type === 'ip' ? ['5. Заблокированный IP-адрес: <code>' + escapeTelegramHtml_(entryValue_(active.entry) || userIp) + '</code>'] : []),
       '',
       '📊 Информация об аккаунте пользователя:',
       '1. Создано реклам: ' + adsCount,
