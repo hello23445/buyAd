@@ -4539,17 +4539,30 @@ async function rejectAd(adName, status) {
 /* ========== CRYSTALS ========== */
 async function loadCrystals() {
   const lang = localStorage.getItem(LS.lang) || 'ru';
-  currentCrystals = await fetchCrystals();
-  $('crystals-now').textContent = formatNumber(currentCrystals);
-  const container = $('crystals-buttons');
-  container.innerHTML = '';
-  CRYSTALS_BUTTONS.forEach(item => {
-    const b = document.createElement('button');
-    b.className = 'btn btn--primary btn--full';
-    b.innerHTML = i18n[lang].buyCrystalsBtn.replace('{crystals}', formatNumber(item.crystals)).replace('{price}', formatNumber(item.price));
-    b.onclick = () => buyCrystals(item.crystals, item.price);
-    container.appendChild(b);
-  });
+  const loading = $('crystals-loading');
+  const content = $('crystals-content');
+  if (loading) loading.hidden = false;
+  if (content) content.hidden = true;
+  try {
+    currentCrystals = await fetchCrystals();
+    $('crystals-now').textContent = formatNumber(currentCrystals);
+    const container = $('crystals-buttons');
+    container.innerHTML = '';
+    CRYSTALS_BUTTONS.forEach(item => {
+      const b = document.createElement('button');
+      b.className = 'btn btn--primary btn--full';
+      b.innerHTML = i18n[lang].buyCrystalsBtn.replace('{crystals}', formatNumber(item.crystals)).replace('{price}', formatNumber(item.price));
+      b.onclick = () => buyCrystals(item.crystals, item.price);
+      container.appendChild(b);
+    });
+    if (content) content.hidden = false;
+  } catch (error) {
+    console.warn('Failed to load crystals screen:', error);
+    const container = $('crystals-buttons');
+    if (container) container.textContent = buyAdUiText('Не удалось загрузить данные. Попробуйте открыть раздел ещё раз.', 'Could not load data. Please reopen this section.');
+  } finally {
+    if (loading) loading.hidden = true;
+  }
 }
 
 async function buyCrystals(amount, stars) {
