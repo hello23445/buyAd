@@ -2754,3 +2754,180 @@ body.theme-light .blocked-identifiers { border-color:#e5e9f1; }
   .blocked-identifiers .tokenbox { flex-wrap:wrap; }
   .blocked-identifiers .tokenbox .btn { width:100%; }
 }
+
+
+/* Private punishment history */
+.punishment-history__intro,
+.punishment-history__filter-card {
+  display: grid;
+  gap: 12px;
+}
+.punishment-history__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 4px;
+}
+.punishment-history__stat {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, .2));
+  border-radius: 13px;
+  background: var(--card-inner-bg, rgba(148, 163, 184, .06));
+}
+.punishment-history__stat strong {
+  font-size: 19px;
+  line-height: 1.2;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.punishment-history__stat span {
+  color: var(--muted, #929bb0);
+  font-size: 11px;
+}
+.punishment-history__filter-heading {
+  color: var(--muted, #929bb0);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+.punishment-history__filter-heading--status {
+  margin-top: 3px;
+}
+.punishment-history__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.punishment-history__filter {
+  appearance: none;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, .24));
+  border-radius: 999px;
+  padding: 8px 12px;
+  min-height: 35px;
+  color: var(--text, inherit);
+  background: var(--card-inner-bg, rgba(148, 163, 184, .06));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.punishment-history__filter:active {
+  transform: scale(.97);
+}
+.punishment-history__filter.is-active {
+  color: var(--primary-text, #fff);
+  background: var(--primary, #5268d8);
+  border-color: var(--primary, #5268d8);
+}
+.punishment-history__entry {
+  display: grid;
+  gap: 13px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, .2));
+}
+.punishment-history__entry.is-active {
+  border-color: rgba(46, 160, 110, .36);
+}
+.punishment-history__entry.is-inactive {
+  opacity: .88;
+}
+.punishment-history__entry-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.punishment-history__entry-title {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 750;
+}
+.punishment-history__badge {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.punishment-history__badge.is-active {
+  color: #1d9a68;
+  background: rgba(36, 180, 125, .12);
+}
+.punishment-history__badge.is-inactive {
+  color: var(--muted, #929bb0);
+  background: rgba(148, 163, 184, .13);
+}
+.punishment-history__details {
+  display: grid;
+  gap: 9px;
+}
+.punishment-history__detail {
+  display: grid;
+  grid-template-columns: minmax(88px, .7fr) minmax(0, 1.3fr);
+  align-items: start;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.punishment-history__detail > span {
+  color: var(--muted, #929bb0);
+}
+.punishment-history__detail > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-weight: 600;
+}
+.punishment-history__detail .punishment-history__reason {
+  white-space: pre-wrap;
+  text-align: right;
+}
+.punishment-history__empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 24px 18px;
+  color: var(--muted, #929bb0);
+  text-align: center;
+}
+.punishment-history__empty > i {
+  font-size: 22px;
+  opacity: .75;
+}
+.punishment-history__empty > strong {
+  color: var(--text, inherit);
+  font-size: 14px;
+}
+.punishment-history__empty > span {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.punishment-history__empty .btn {
+  margin-top: 3px;
+}
+@media (max-width: 420px) {
+  .punishment-history__stats {
+    gap: 6px;
+  }
+  .punishment-history__stat {
+    padding: 9px 8px;
+  }
+  .punishment-history__stat strong {
+    font-size: 17px;
+  }
+  .punishment-history__detail {
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .punishment-history__entry-head {
+    gap: 8px;
+  }
+}
