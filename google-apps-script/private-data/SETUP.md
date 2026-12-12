@@ -15,13 +15,13 @@
 The five data cells B2:F2 must contain valid JSON arrays. An empty cell means [].
 
 ## Deploy
-1. Open Apps Script at https://script.google.com/ and create a standalone project.
-2. Replace Code.gs with this repository file.
-3. Ensure the Google account deploying the script has Editor access to the spreadsheet.
-4. Deploy > New deployment > Web app.
-5. Execute as: Me. Who has access: Anyone.
-6. Copy the Web app URL. The app must send Telegram WebApp initData; requests without a valid Telegram signature are rejected.
-7. Keep the spreadsheet private. Do not add the token or registry to public files.
+1. Open the existing private Apps Script project at https://script.google.com/ (the deployment URL is already configured in `settings.js`).
+2. Replace `Code.gs` with this repository file.
+3. Ensure the deploying Google account has Editor access to the spreadsheet.
+4. Open Deploy > Manage deployments, edit the existing Web app deployment, select **New version**, and deploy.
+5. Keep Execute as: Me and Who has access: Anyone.
+6. Keep the existing Web app URL unchanged. If you create a different deployment URL, update `GAS_PRIVATE_DATA_URL` in `settings.js` too.
+7. Keep the spreadsheet private. Do not add the token or registry to public files. The app sends Telegram WebApp `initData`; requests without a valid Telegram signature are rejected.
 
 ## API
 - getMyRestrictions: returns only records matching the authenticated Telegram ID (or the user's supplied app token).
