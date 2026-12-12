@@ -1070,6 +1070,18 @@
   }
 
   async function executeWarningRemoval(warningId) {
+    const loader = document.createElement('div');
+    loader.className = 'warning-removal-loader';
+    loader.setAttribute('role', 'status');
+    loader.setAttribute('aria-live', 'polite');
+    loader.style.cssText = 'position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.58);backdrop-filter:blur(3px);';
+    const loaderPanel = document.createElement('div');
+    loaderPanel.style.cssText = 'display:flex;align-items:center;gap:12px;padding:18px 22px;border-radius:16px;background:var(--card-bg, #20242b);color:var(--text-color, #fff);box-shadow:0 12px 40px rgba(0,0,0,.3);font:inherit;';
+    loaderPanel.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span></span>';
+    loaderPanel.querySelector('span').textContent = tx('Удаляем предупреждение…', 'Removing warning…');
+    loader.appendChild(loaderPanel);
+    document.body.appendChild(loader);
+    try {
     const deducted = await updateCrystalsInGAS(250, false);
     if (!deducted) {
       showMessage(tx('Не удалось списать кристаллы', 'Could not deduct crystals'), tx('Кристаллы не списаны. Попробуйте ещё раз.', 'Crystals were not deducted. Please try again.'));
@@ -1101,6 +1113,9 @@
       await updateCrystalsInGAS(250, true).catch(() => false);
       await window.BuyAdRefreshCrystals().catch(() => {});
       showMessage(tx('Ошибка удаления', 'Removal failed'), tx('Не удалось сохранить удаление предупреждения. Списанные кристаллы возвращены.', 'Could not save warning removal. The charged crystals were refunded.') + '\n' + (error?.message || String(error)));
+    }
+    } finally {
+      loader.remove();
     }
   }
 
