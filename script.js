@@ -130,6 +130,11 @@ if (tg) {
 
       const currentScreen = document.querySelector('.screen:not([hidden])')?.id || 'screen-main';
       
+      if (currentScreen === 'screen-punishment-history' && window.BuyAdPunishmentHistory) {
+        window.BuyAdPunishmentHistory.close();
+        return;
+      }
+
       if (currentScreen === 'screen-create' && document.getElementById('back-from-create')) {
         document.getElementById('back-from-create').click();
       } else if (currentScreen === 'screen-myads' && document.getElementById('back-from-myads')) {
@@ -177,7 +182,8 @@ function refreshBackButton() {
     'screen-settings',
     'screen-review-ads',
     'screen-warnings',
-    'screen-user-statistics'
+    'screen-user-statistics',
+    'screen-punishment-history'
   ].includes(currentScreen);
 
   if (shouldShow) {
