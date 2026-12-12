@@ -1190,6 +1190,7 @@
     const refreshLabel = warningScreen?.querySelector('#refresh-warning-list span');
     if (refreshLabel) refreshLabel.textContent = lang === 'ru' ? 'Обновить' : 'Refresh';
     if (warningScreen && !warningScreen.hidden) renderWarningsScreen();
+    window.BuyAdPunishmentHistory?.applyLanguage?.(lang);
   }
 
   function addAdminButtons() {
