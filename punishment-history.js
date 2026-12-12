@@ -209,12 +209,13 @@
       }
       const removeButton = event.target.closest('.punishment-history__remove-warning');
       if (removeButton) {
-        const purchase = window.BuyAdWarnings?.purchaseWarningRemoval;
+        const warningApi = window.BuyAdWarnings;
+        const purchase = warningApi && warningApi.purchaseWarningRemoval;
         if (typeof purchase !== 'function') {
           window.openModal?.(tx('Удаление недоступно', 'Removal unavailable'), tx('Обновите приложение и попробуйте снова.', 'Update the app and try again.'));
           return;
         }
-        purchase(removeButton.dataset.warningId).catch(error => {
+        purchase.call(warningApi, removeButton.dataset.warningId).catch(error => {
           window.openModal?.(tx('Ошибка удаления', 'Removal error'), error?.message || String(error));
         });
       }
