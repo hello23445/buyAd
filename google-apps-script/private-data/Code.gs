@@ -413,7 +413,7 @@ function submitAppeal_(user, userToken, payload) {
       '7. Объяснение пользователя: ' + (reason || 'Не предоставлено'),
       '',
       '🕒 Дата подачи: ' + new Date().toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })
-    ].join('\\n');
+    ].join('\n');
     const chatId = String(properties.getProperty('BUYAD_APPEALS_CHAT_ID') || properties.getProperty('BUYAD_NOTIFICATION_CHAT_ID') || '').trim();
     if (!chatId) throw new Error('Не настроен чат для получения апелляций (BUYAD_APPEALS_CHAT_ID).');
     telegramBotRequest_('sendMessage', { chat_id: chatId, text: message, disable_web_page_preview: true });
