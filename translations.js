@@ -364,7 +364,7 @@ const i18n = {
     blockedExpiresLabel: 'Дата окончания',
     blockedByLabel: 'Кем применено',
     blockedReasonLabel: 'Причина ограничения',
-    blockedGuidance: 'Если вы считаете, что ограничение применено ошибочно, обратитесь в службу поддержки и укажите свой Telegram ID.',
+    blockedGuidance: 'Если вы считаете, что ограничение применено ошибочно, обратитесь в службу поддержки.',
     blockedTitle: 'Вы заблокированы в приложении.',
     blockedSubtitle: 'Вы заблокированы',
     blockedReasonPrefix: 'Причина:',
