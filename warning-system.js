@@ -1096,6 +1096,7 @@
       renderWarningsScreen();
       await window.BuyAdRefreshCrystals().catch(() => {});
       showMessage(tx('Предупреждение удалено', 'Warning removed'), tx('Предупреждение успешно удалено. Списано 250 кристаллов.', 'Warning successfully removed. 250 crystals were charged.'));
+      window.dispatchEvent(new CustomEvent('buyad:punishment-history-refresh'));
     } catch (error) {
       await updateCrystalsInGAS(250, true).catch(() => false);
       await window.BuyAdRefreshCrystals().catch(() => {});
@@ -1358,7 +1359,8 @@
     cleanupWarnings,
     applyLanguage,
     openWarningsScreen,
-    loadCloudWarnings
+    loadCloudWarnings,
+    purchaseWarningRemoval
   };
 
   if (document.readyState === 'loading') {
