@@ -389,13 +389,27 @@
   function showWarningLock(lock) {
     const screen = document.getElementById('screen-blocked');
     if (!screen) return;
-    // Не показываем переход к списку предупреждений на экране блокировки.
     document.getElementById('blocked-warning-list')?.remove();
     document.querySelectorAll('.screen').forEach(item => { item.hidden = item !== screen; });
     screen.hidden = false;
     screen.dataset.warningLock = 'true';
     if (typeof window.setBlockedMainMenuControls === 'function') window.setBlockedMainMenuControls(true);
+
+    const title = document.querySelector('#screen-blocked .blocked-title');
+    const subtitle = document.querySelector('#screen-blocked .blocked-subtitle');
+    if (title) title.textContent = tx('Аккаунт заблокирован за 3/3 предупреждений', 'Account blocked for 3/3 warnings');
+    if (subtitle) subtitle.textContent = tx('Доступ будет восстановлен после окончания срока блокировки.', 'Access will be restored when the restriction expires.');
+    const typeRow = document.getElementById('blocked-type-row');
+    const type = document.getElementById('blocked-type');
+    if (typeRow) typeRow.hidden = false;
+    if (type) type.textContent = tx('Блокировка за 3/3 предупреждений', '3/3 warnings block');
+    ['blocked-issued-row','blocked-expires-row','blocked-by-admin-row'].forEach(id => {
+      const row = document.getElementById(id);
+      if (row) row.hidden = true;
+    });
+
     const reason = document.getElementById('blocked-reason');
+    const reasonBox = document.getElementById('blocked-reason-box');
     const duration = document.getElementById('blocked-duration');
     const byAdmin = document.getElementById('blocked-by-admin');
     const adminLabel = lock.adminNameHidden || !lock.adminName ? tr('adminNameHidden', 'Скрыто', 'Hidden') : lock.adminName;
@@ -406,6 +420,7 @@
         ? 'Причина блокировки: 3/3 предупреждений\nПричина выдачи предупреждения: ' + (lock.reason || tr('warningNotSpecified', 'Не указана', 'Not specified')) + '\nДата выдачи: ' + formatDate(lock.issuedAt)
         : 'Reason for block: 3/3 warnings\nWarning reason: ' + (lock.reason || tr('warningNotSpecified', 'Не указана', 'Not specified')) + '\nIssued on: ' + formatDate(lock.issuedAt);
     }
+    if (reasonBox) reasonBox.hidden = false;
     if (duration) {
       duration.hidden = false;
       duration.style.whiteSpace = 'pre-line';
@@ -417,78 +432,55 @@
       byAdmin.hidden = false;
       byAdmin.textContent = tx('Выдал: ', 'Issued by: ') + adminLabel;
     }
-    // Remove the legacy Telegram ID node formerly injected into the token box.
+
     document.getElementById('blocked-telegram-id')?.remove();
     const userToken = document.getElementById('user-token-blocked');
     if (userToken) userToken.textContent = currentToken() || '—';
-    // The warning record contains the user's ID even if Telegram WebApp init data is unavailable.
     const telegramId = String(lock.telegramId || lock.telegram_id || currentTelegramId() || window.Telegram?.WebApp?.initDataUnsafe?.user?.id || '—');
     const telegramIdEl = document.getElementById('blocked-telegram-id-value');
     const telegramIdLabel = document.getElementById('blocked-telegram-id-label');
     if (telegramIdEl) telegramIdEl.textContent = telegramId;
     if (telegramIdLabel) telegramIdLabel.textContent = currentLang() === 'ru' ? 'Telegram ID пользователя' : 'User Telegram ID';
-    const copyTelegramButton = document.getElementById('btn-copy-telegram-id-blocked');
-    if (copyTelegramButton) copyTelegramButton.onclick = async () => {
-      const value = String(telegramId || '—');
-      try {
-        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(value);
-        else throw new Error('Clipboard API unavailable');
-      } catch (_) {
-        const area = document.createElement('textarea');
-        area.value = value;
-        area.setAttribute('readonly', '');
-        area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
-        document.body.appendChild(area);
-        area.focus(); area.select(); area.setSelectionRange(0, area.value.length);
-        let ok = false;
-        try { ok = document.execCommand('copy'); } catch (_) {}
-        area.remove();
-        if (!ok) {
-          if (typeof openModal === 'function') openModal(tx('Ошибка копирования', 'Copy failed'), tx('Не удалось скопировать Telegram ID.', 'Could not copy Telegram ID.'));
-          return;
-        }
-      }
-      const label = copyTelegramButton.querySelector('span');
-      if (label) {
-        const oldText = label.textContent;
-        label.textContent = tx('Скопировано', 'Copied');
-        setTimeout(() => { label.textContent = oldText; }, 2500);
-      }
-    };
 
-    const copyButton = document.getElementById('btn-copy-token-blocked');
-    if (copyButton) copyButton.onclick = async () => {
-      const value = String(currentToken() || '—');
-      try {
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          await navigator.clipboard.writeText(value);
-        } else {
-          throw new Error('Clipboard API unavailable');
+    const bindCopy = (buttonId, getValue, failureText) => {
+      const button = document.getElementById(buttonId);
+      if (!button) return;
+      button.onclick = async () => {
+        const value = String(getValue() || '—');
+        const label = button.querySelector('span');
+        const original = label ? label.textContent : '';
+        try {
+          if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(value);
+          else throw new Error('Clipboard API unavailable');
+        } catch (_) {
+          const area = document.createElement('textarea');
+          area.value = value;
+          area.setAttribute('readonly', '');
+          area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+          document.body.appendChild(area);
+          area.focus(); area.select(); area.setSelectionRange(0, area.value.length);
+          let ok = false;
+          try { ok = document.execCommand('copy'); } catch (_) {}
+          area.remove();
+          if (!ok) {
+            if (typeof openModal === 'function') openModal(tx('Ошибка копирования', 'Copy failed'), failureText);
+            return;
+          }
         }
-      } catch (_) {
-        const area = document.createElement('textarea');
-        area.value = value;
-        area.setAttribute('readonly', '');
-        area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
-        document.body.appendChild(area);
-        area.focus();
-        area.select();
-        area.setSelectionRange(0, area.value.length);
-        let ok = false;
-        try { ok = document.execCommand('copy'); } catch (_) {}
-        area.remove();
-        if (!ok) {
-          if (typeof openModal === 'function') openModal(tx('Ошибка копирования', 'Copy failed'), tx('Не удалось скопировать токен. Вы можете выделить и скопировать его вручную.', 'Could not copy the token. You can select and copy it manually.'));
-          return;
-        }
-      }
-      const label = copyButton.querySelector('span');
-      if (label) {
-        const oldText = label.textContent;
-        label.textContent = tx('Скопировано', 'Copied');
-        setTimeout(() => { label.textContent = oldText; }, 2500);
-      }
+        if (label) label.textContent = tx('Скопировано!', 'Copied!');
+        button.dataset.copyState = 'success';
+        button.setAttribute('aria-label', tx('Скопировано', 'Copied'));
+        clearTimeout(button._copyResetTimer);
+        button._copyResetTimer = setTimeout(() => {
+          if (!button.isConnected) return;
+          if (label) label.textContent = original;
+          button.dataset.copyState = '';
+          button.removeAttribute('aria-label');
+        }, 3000);
+      };
     };
+    bindCopy('btn-copy-telegram-id-blocked', () => telegramId, tx('Не удалось скопировать Telegram ID.', 'Could not copy Telegram ID.'));
+    bindCopy('btn-copy-token-blocked', () => currentToken(), tx('Не удалось скопировать токен. Вы можете выделить и скопировать его вручную.', 'Could not copy the token. You can select and copy it manually.'));
 
     document.querySelectorAll('#blocked-lang-buttons .seg').forEach(button => {
       button.onclick = () => {
