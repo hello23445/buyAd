@@ -50,11 +50,22 @@
   }
 
   function typeOf(row) {
-    if (row.type) return String(row.type);
-    if (row.sourceList === 'UserWarnings') return 'warning';
-    if (row.sourceList === 'BlockCreateAds') return 'ads_restriction';
-    if (row.sourceList === 'BlockedUsersIPadresses') return 'ip_ban';
-    if (row.sourceList === 'BanForever' || row.sourceList === 'BlockedUsersTelegramID') return 'account_ban';
+    // The source list is authoritative for legacy records whose stored type
+    // may use an older label or may be missing altogether.
+    const source = String(row.sourceList || row.listName || row.source || '');
+    if (source === 'UserWarnings') return 'warning';
+    if (source === 'BlockCreateAds') return 'ads_restriction';
+    if (source === 'BlockedUsersIPadresses') return 'ip_ban';
+    if (source === 'BanForever' || source === 'BlockedUsersTelegramID') return 'account_ban';
+
+    const rawType = String(row.type || row.punishmentType || '').toLowerCase();
+    if (['warning', 'userwarning', 'user_warnings'].includes(rawType)) return 'warning';
+    if (['ads_restriction', 'blockcreateads', 'ads', 'ad_block'].includes(rawType)) return 'ads_restriction';
+    if (['ip_ban', 'ipban', 'ip_block', 'blockedusersipaddresses', 'blockedusersipadresses'].includes(rawType)) return 'ip_ban';
+    if (['account_ban', 'accountban', 'ban', 'banforever', 'blockeduserstelegramid', 'telegram_ban', 'token_ban'].includes(rawType)) return 'account_ban';
+
+    // Some historical rows have no sourceList but retain target identifiers.
+    if (row.targetType === 'telegramId' || row.targetType === 'token') return 'account_ban';
     return 'other';
   }
 
