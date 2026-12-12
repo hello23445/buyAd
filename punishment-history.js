@@ -59,7 +59,13 @@
   }
 
   function isActive(row) {
-    if (row.removedAt) return false;
+    // Any explicit removal/revocation marker takes precedence over the original expiry.
+    const removedAt = row.removedAt || row.removed_at || row.revokedAt || row.revoked_at ||
+      row.cancelledAt || row.canceledAt || row.deletedAt || row.removalDate || '';
+    const removalStatus = String(row.status || row.state || '').toLowerCase();
+    if (removedAt || row.removed === true || row.revoked === true ||
+        row.isRemoved === true || row.active === false ||
+        ['removed', 'revoked', 'cancelled', 'canceled', 'inactive', 'expired'].includes(removalStatus)) return false;
     const expiry = Date.parse(row.expiresAt || row.removeAt || row.lockUntil || '');
     return !Number.isFinite(expiry) || expiry > Date.now();
   }
@@ -435,7 +441,7 @@
     applyLanguage();
   }
 
-  window.BuyAdPunishmentHistory = { open, load, applyLanguage };
+  window.BuyAdPunishmentHistory = { open, close, load, applyLanguage };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', install, { once: true });
   } else {
