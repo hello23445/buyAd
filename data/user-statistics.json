@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T11:42:44.057Z",
+  "updatedAt": "2026-12-12T11:43:21.384Z",
   "users": {
     "tg:6434781065": {
       "telegramId": "6434781065",
@@ -1317,7 +1317,8 @@
           "reason": "Хыйар",
           "adminName": "",
           "adminNameHidden": true,
-          "adminLevel": 5
+          "adminLevel": 5,
+          "removedAt": "2026-12-12T11:43:21.384Z"
         }
       ]
     }
