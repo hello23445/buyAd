@@ -334,10 +334,12 @@ function submitAppeal_(user, userToken, payload) {
     const userIPs = Array.isArray(payload.userIPs) ? payload.userIPs.map(v => String(v || '').trim()).filter(Boolean) : [];
     const restrictions = getMyRestrictions_(user, userToken, userIPs);
     const match = (list) => Array.isArray(list) && list.length ? list[0] : null;
+    const warningRows = Array.isArray(restrictions.UserWarnings) ? restrictions.UserWarnings : [];
     const active = [
       { type: 'token', label: 'Забанен по токену', entry: match(restrictions.BanForever) },
       { type: 'telegram', label: 'Забанен по Telegram ID', entry: match(restrictions.BlockedUsersTelegramID) },
-      { type: 'ip', label: 'Забанен по IP-адресу', entry: match(restrictions.BlockedUsersIPadresses) }
+      { type: 'ip', label: 'Забанен по IP-адресу', entry: match(restrictions.BlockedUsersIPadresses) },
+      { type: 'warnings', label: 'Забанен 3/3 предупреждений', entry: warningRows.length >= 3 ? warningRows[warningRows.length - 1] : null }
     ].find(item => item.entry);
     const key = 'BUYAD_APPEAL_' + String(user.id);
     if (!active) {
@@ -361,7 +363,7 @@ function submitAppeal_(user, userToken, payload) {
     const issuedAt = String(entry.createdAt || entry.created_at || entry.issuedAt || entry.issued_at || entry.date || entry.timestamp || 'Не указана');
     const expiresAt = String(entry.expiresAt || entry.expires_at || entry.until || 'Не указана');
     const reasonText = String(entry.reason || entry.reasonText || entry.description || 'Не указана');
-    const warnings = Array.isArray(restrictions.UserWarnings) ? restrictions.UserWarnings.length : 0;
+    const warnings = warningRows.length;
     const userIp = String(payload.userIp || 'Не удалось определить');
     const ipHistory = userIPs.length ? userIPs.join(', ') : 'Нет данных';
     const adsCount = String(payload.adsCount ?? 'Не удалось получить');
