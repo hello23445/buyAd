@@ -381,18 +381,23 @@
 
   function showPunishmentOperationLoader(message) {
     const overlay = document.createElement('div');
-    overlay.className = 'punishment-operation-loader';
+    overlay.className = 'preloader punishment-operation-loader';
     overlay.setAttribute('role', 'status');
     overlay.setAttribute('aria-live', 'polite');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.58);backdrop-filter:blur(3px);';
-    const panel = document.createElement('div');
-    panel.style.cssText = 'display:flex;align-items:center;gap:12px;padding:18px 22px;border-radius:16px;background:var(--card-bg, #20242b);color:var(--text-color, #fff);box-shadow:0 12px 40px rgba(0,0,0,.3);font:inherit;';
-    const spinner = document.createElement('i');
-    spinner.className = 'fa-solid fa-spinner fa-spin';
-    const label = document.createElement('span');
-    label.textContent = message || tx('Загрузка…', 'Loading…');
-    panel.append(spinner, label);
-    overlay.appendChild(panel);
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;visibility:visible;opacity:1;align-items:center;justify-content:center;box-sizing:border-box;padding:max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));background:#0b1220;color:#cbd3ff;';
+    const card = document.createElement('div');
+    card.className = 'preloader__card';
+    card.style.cssText = 'max-width:320px;text-align:center;';
+    const spinner = document.createElement('div');
+    spinner.className = 'spinner';
+    spinner.setAttribute('aria-label', 'Loading');
+    spinner.style.cssText = 'width:42px;height:42px;margin:0 auto 16px;border:4px solid rgba(255,255,255,.15);border-top-color:#4f6cff;border-radius:50%;animation:buyad-startup-spin 1s linear infinite;';
+    const label = document.createElement('div');
+    label.className = 'preloader__text';
+    label.style.cssText = 'line-height:1.5;text-align:center;';
+    label.textContent = message || tx('Отправляем апелляцию…', 'Submitting appeal…');
+    card.append(spinner, label);
+    overlay.appendChild(card);
     document.body.appendChild(overlay);
     return () => overlay.remove();
   }
