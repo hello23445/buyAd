@@ -4797,7 +4797,16 @@ async function loadCrystals() {
   if (loading) loading.hidden = false;
   if (content) content.hidden = true;
   try {
-    currentCrystals = await fetchCrystals();
+    // The lightweight startup page has already fetched the balance before index2.html opens.
+    // Reuse that session result so the crystals menu is ready immediately.
+    let startupBalance = null;
+    try {
+      const preload = JSON.parse(sessionStorage.getItem('buyAdStartupCrystals') || 'null');
+      if (preload && Number.isFinite(Number(preload.balance)) && Date.now() - Number(preload.loadedAt || 0) < 120000) {
+        startupBalance = Number(preload.balance);
+      }
+    } catch (_) {}
+    currentCrystals = startupBalance === null ? await fetchCrystals() : startupBalance;
     $('crystals-now').textContent = formatNumber(currentCrystals);
     renderCrystalsButtons();
     crystalsScreenLoaded = true;
