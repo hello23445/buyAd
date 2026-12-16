@@ -330,7 +330,9 @@
         safeJsonResponse(GAS_ADS_URL + '?action=getMyAds&userID=' + encodeURIComponent(startupUserId))
       ]);
       if (crystalResult.status === 'fulfilled' && Number.isFinite(Number(crystalResult.value?.crystals))) {
-        localStorage.setItem('crystals', String(Number(crystalResult.value.crystals)));
+        const startupBalance = Number(crystalResult.value.crystals);
+        localStorage.setItem('crystals', String(startupBalance));
+        try { sessionStorage.setItem('buyAdStartupCrystals', JSON.stringify({ balance: startupBalance, loadedAt: Date.now() })); } catch (_) {}
       }
       if (pendingResult.status === 'fulfilled' && adsResult.status === 'fulfilled') {
         const pending = Array.isArray(pendingResult.value) ? pendingResult.value.length : 0;
@@ -344,6 +346,9 @@
     try {
       if (typeof window.BuyAdReferralBootstrap === 'function') {
         await window.BuyAdReferralBootstrap();
+      }
+      if (typeof window.BuyAdReferralPreloadState === 'function') {
+        await window.BuyAdReferralPreloadState();
       }
     } catch (error) {
       log('Referral bootstrap failed; the full app can retry:', error);
