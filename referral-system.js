@@ -831,7 +831,13 @@
       ), 'is-warning');
       return;
     }
-    if (!referralScreenLoaded) await loadState().catch(() => {});
+    if (referralState) {
+      // Render the state fetched on index.html; no second wait for the referral API.
+      renderReferralState(referralState);
+      referralScreenLoaded = true;
+    } else if (!referralScreenLoaded) {
+      await loadState().catch(() => {});
+    }
   }
 
   let refreshCooldownInterval = null;
@@ -1029,6 +1035,32 @@
     referralLog('Проверен глобальный статус реферальной системы', { enabled: result.systemEnabled });
     return result;
   };
+
+  window.BuyAdReferralPreloadState = async function () {
+    try {
+      const state = await api('getState');
+      sessionStorage.setItem('buyAdReferralStateHandoff', JSON.stringify({
+        telegramId: telegramId(), createdAt: Date.now(), state
+      }));
+      referralLog('Состояние реферальной системы предварительно загружено на стартовой странице');
+      return state;
+    } catch (error) {
+      referralLog('Предварительная загрузка реферальной системы не удалась', error?.message || String(error));
+      return null;
+    }
+  };
+
+  // Restore the one-use startup payload on index2.html.
+  try {
+    const handoff = JSON.parse(sessionStorage.getItem('buyAdReferralStateHandoff') || 'null');
+    if (handoff && handoff.telegramId === telegramId() &&
+        Date.now() - Number(handoff.createdAt || 0) < 120000 && handoff.state) {
+      referralState = handoff.state;
+      referralScreenLoaded = true;
+      sessionStorage.removeItem('buyAdReferralStateHandoff');
+      referralLog('Использовано предварительно загруженное состояние реферальной системы');
+    }
+  } catch (_) {}
 
   window.BuyAdReferralBootstrap = function () {
     if (bootstrapPromise) return bootstrapPromise;
