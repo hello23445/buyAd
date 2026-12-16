@@ -182,6 +182,7 @@
   }
 
   async function run() {
+    try { sessionStorage.removeItem('buyAdStartupCrystals'); } catch (_) {}
     const tg = window.Telegram?.WebApp;
     try { tg?.ready?.(); tg?.expand?.(); } catch (_) {}
 
