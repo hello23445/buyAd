@@ -4804,6 +4804,7 @@ async function loadCrystals() {
       const preload = JSON.parse(sessionStorage.getItem('buyAdStartupCrystals') || 'null');
       if (preload && Number.isFinite(Number(preload.balance)) && Date.now() - Number(preload.loadedAt || 0) < 120000) {
         startupBalance = Number(preload.balance);
+        sessionStorage.removeItem('buyAdStartupCrystals');
       }
     } catch (_) {}
     currentCrystals = startupBalance === null ? await fetchCrystals() : startupBalance;
