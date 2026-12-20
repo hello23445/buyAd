@@ -4576,6 +4576,10 @@ async function loadMyAds(skipPreloader = false, ipHistoryTrigger = '') {
       };
 
       const deleteSelectedAds = async () => {
+        if (isAdminRestrictionActive('delete_block')) {
+          openModal(buyAdUiText('Удаление недоступно', 'Deletion unavailable'), buyAdUiText('Удаление рекламы для этого аккаунта отключено.', 'Ad deletion is disabled for this account.'));
+          return;
+        }
         const namesToDelete = allAds
           .filter(item => selectedAdNames.has(item.name) && (item.status || 'approved') !== 'pending')
           .map(item => item.name);
@@ -4738,6 +4742,10 @@ ${hasStoredRejection ? `<p><strong>${i18n[lang].rejectedReasonLabel || 'Прич
         list.appendChild(deleteAllCard);
         
         $('delete-all-btn').onclick = async () => {
+          if (isAdminRestrictionActive('delete_block')) {
+            openModal(buyAdUiText('Удаление недоступно', 'Deletion unavailable'), buyAdUiText('Удаление рекламы для этого аккаунта отключено.', 'Ad deletion is disabled for this account.'));
+            return;
+          }
           const confirmed = await new Promise(resolve => {
             openModal(i18n[lang].confirmTitle, i18n[lang].deleteAll + '?', [
               { text: i18n[lang].cancel, class: 'btn btn--ghost', onClick: () => resolve(false) },
