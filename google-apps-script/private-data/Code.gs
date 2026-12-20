@@ -58,7 +58,9 @@ function doGet(e) {
       result = { ok: true, result: recordWarningHistory_(admin, payload) };
     } else if (action === 'getAdminData') {
       const admin = requireAdmin_(user);
-      result = { ok: true, admin: publicAdmin_(admin), data: readAllData_() };
+      const data = readAllData_();
+      data.AdminRestrictions = getMyRestrictions_(user, String(p.userToken || ''), []).AdminRestrictions;
+      result = { ok: true, admin: publicAdmin_(admin), data };
     } else if (action === 'adminRestrictionCommand') {
       const admin = requireAdmin_(user);
       const payload = JSON.parse(String(p.payload || '{}'));
