@@ -6448,8 +6448,11 @@ document.addEventListener('click', (e) => {
     '/ref_block': '/ref_block Telegram_ID/Токен — Отключает реферальную систему.',
     '/unref_block': '/unref_block Telegram_ID/Токен — Снимает запрет реферальной системы.',
     '/user_joke': '/user_joke Telegram_ID/Токен — Включает случайное перенаправление при нажатии кнопок главного меню и «Назад».',
+    '/user_unjoke': '/user_unjoke Telegram_ID/Токен — Отключает случайное перенаправление.',
     '/user_cblock': '/user_cblock Telegram_ID/Токен — Отключает платежи для выбранного пользователя.',
-    '/user_notify': '/user_notify Telegram_ID/Токен Сообщение no/yes — Отправляет запрос на ответ с полем ввода и кнопкой отправки. no — имя администратора скрыто; yes — показывается.'
+    '/user_cunblock': '/user_cunblock Telegram_ID/Токен — Включает платежи обратно.',
+    '/user_notify': '/user_notify Telegram_ID/Токен Сообщение no/yes — Отправляет запрос на ответ с полем ввода и кнопкой отправки. no — имя администратора скрыто; yes — показывается.',
+    '/user_unnotify': '/user_unnotify Telegram_ID/Токен — Отменяет ожидающий запрос уведомления и поле ответа у пользователя.
   };
   let commandFormatTimer = null;
   function commandMessage(title, message, isError = false) {
@@ -6568,8 +6571,11 @@ document.addEventListener('click', (e) => {
       '/ref_block': 'Отключает реферальную систему для выбранного пользователя.',
       '/unref_block': 'Снимает ограничение реферальной системы.',
       '/user_joke': 'Включает случайное перенаправление пользователя при нажатии кнопок главного меню и «Назад».',
+      '/user_unjoke': 'Отключает случайное перенаправление.',
       '/user_cblock': 'Отключает платежи для выбранного пользователя.',
+      '/user_cunblock': 'Снова разрешает платежи выбранному пользователю.',
       '/user_notify': 'Отправляет пользователю сообщение с запросом ответа через поле ввода и кнопку отправки. no скрывает имя администратора, yes показывает его.',
+      '/user_unnotify': 'Отменяет ожидающий запрос уведомления.',
       '/chat_off': 'Скрывает поле команд в главном меню для текущего администратора.'
     };
     const english = {
@@ -6627,8 +6633,11 @@ document.addEventListener('click', (e) => {
       '/ref_block': 'Disables the referral system for the selected user.',
       '/unref_block': 'Removes the referral-system restriction.',
       '/user_joke': 'Enables random redirects when the user taps main-menu or Back buttons.',
+      '/user_unjoke': 'Disables random redirects.',
       '/user_cblock': 'Disables payments for the selected user.',
+      '/user_cunblock': 'Enables payments again for the selected user.',
       '/user_notify': 'Sends the user a message with a reply field and submit button. no hides the admin name; yes shows it.',
+      '/user_unnotify': 'Cancels the pending user notification.',
       '/chat_off': 'Hides the command field in the main menu for the current administrator.'
     };
     const structure = String(spec || '').split(' — ')[0] || command;
@@ -6641,7 +6650,7 @@ document.addEventListener('click', (e) => {
     const groups = [
       { title: buyAdUiText('Проверка и работа с пользователями','Review and users'), commands:['/c','/relist','/users','/user','/plist','/stats','/alist','/warn','/unwarn'] },
       { title: buyAdUiText('Блокировки и ограничения','Bans and restrictions'), commands:['/tban','/untban','/sban','/unsban','/tg_ban','/untg_ban','/cblock','/uncblock'] },
-      { title: buyAdUiText('Персональные ограничения','Personal restrictions'), commands:['/fban','/unfban','/uclose','/uopen','/settings_block','/unsettings_block','/block_stats','/unblock_stats','/freeze_block','/unfreeze_block','/delete_block','/undelete_block','/ref_block','/unref_block','/user_joke','/user_cblock','/user_notify'] },
+      { title: buyAdUiText('Персональные ограничения','Personal restrictions'), commands:['/fban','/unfban','/uclose','/uopen','/settings_block','/unsettings_block','/block_stats','/unblock_stats','/freeze_block','/unfreeze_block','/delete_block','/undelete_block','/ref_block','/unref_block','/user_joke','/user_unjoke','/user_cblock','/user_cunblock','/user_notify','/user_unnotify'] },
       { title: buyAdUiText('Управление приложением','App management'), commands:['/app','/t_notify','/cban','/rban','/payments','/referals','/close_app','/gases'] },
       { title: buyAdUiText('Администраторы','Administrators'), commands:['/add_admin','/change_admin','/delete_admin'] },
       { title: buyAdUiText('Отключение и перезапуск','Disconnect and restart'), commands:['/kick','/kick_all','/reload','/reload_time','/reload_all','/reload_all_time'] },
@@ -6730,7 +6739,7 @@ document.addEventListener('click', (e) => {
       '/freeze_block': level === 5, '/unfreeze_block': level === 5,
       '/delete_block': level === 5, '/undelete_block': level === 5,
       '/ref_block': level === 5, '/unref_block': level === 5,
-      '/user_joke': level === 5, '/user_cblock': level === 5, '/user_notify': level === 5
+      '/user_joke': level === 5, '/user_unjoke': level === 5, '/user_cblock': level === 5, '/user_cunblock': level === 5, '/user_notify': level === 5, '/user_unnotify': level === 5
     };
     return checks[command] === true;
   }
@@ -7258,7 +7267,8 @@ document.addEventListener('click', (e) => {
         '/freeze_block': ['freeze_block', true], '/unfreeze_block': ['freeze_block', false],
         '/delete_block': ['delete_block', true], '/undelete_block': ['delete_block', false],
         '/ref_block': ['ref_block', true], '/unref_block': ['ref_block', false],
-        '/user_joke': ['user_joke', true]
+        '/user_joke': ['user_joke', true], '/user_unjoke': ['user_joke', false],
+        '/user_cblock': ['user_cblock', true], '/user_cunblock': ['user_cblock', false]
       };
       if (restrictionCommands[command]) {
         if (args.length !== 1) return commandError(command);
@@ -7272,15 +7282,16 @@ document.addEventListener('click', (e) => {
         commandMessage(enabled ? 'Ограничение включено' : 'Ограничение снято', (enabled ? 'Для пользователя ' : 'Для пользователя ') + target + (enabled ? ' установлено ограничение: ' : ' снято ограничение: ') + type + '.');
         return;
       }
-      if (command === '/user_cblock') {
+
+      if (command === '/user_unnotify') {
         if (args.length !== 1) return commandError(command);
         const target = String(args[0] || '').trim();
         if (!/^[0-9]+$/.test(target) && !/^[A-Za-z0-9_-]{8,64}$/.test(target)) throw new Error('Укажите корректный Telegram ID или токен пользователя.');
         await commandRunWithLoader(async () => {
-          const response = await window.BuyAdPrivateData.call('adminRestrictionCommand', { command: 'user_cblock', target, enabled: true });
-          if (!response || response.ok !== true) throw new Error(response?.error || 'Сервер не подтвердил отключение платежей.');
+          const response = await window.BuyAdPrivateData.call('adminUserNotifyCommand', { target, cancel: true });
+          if (!response || response.ok !== true) throw new Error(response?.error || 'Сервер не подтвердил отмену уведомления.');
         });
-        commandMessage('Платежи отключены', 'Платежи отключены для пользователя ' + target + '.');
+        commandMessage('Уведомление отменено', 'Ожидающий запрос отменён для пользователя ' + target + '.');
         return;
       }
       if (command === '/user_notify') {
