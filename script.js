@@ -1422,17 +1422,33 @@ function applyAdminFeatureRestrictions() {
   const statsBlocked = isAdminRestrictionActive('block_stats');
   const settingsBlocked = isAdminRestrictionActive('settings_block');
   const inputsBlocked = isAdminRestrictionActive('fban');
-  document.querySelectorAll('input, textarea, select, [contenteditable="true"]').forEach(element => {
+  document.querySelectorAll('input, textarea, select, [contenteditable="true"], [role="textbox"], [role="combobox"], [role="spinbutton"], [role="searchbox"]').forEach(element => {
     if (element.closest('#main-admin-command-chat')) return;
     const inSettings = !!element.closest('#screen-settings');
     const shouldDisable = inputsBlocked || (settingsBlocked && inSettings);
     if (shouldDisable) {
-      if (element.dataset.adminRestrictionWasDisabled === undefined) element.dataset.adminRestrictionWasDisabled = element.disabled ? 'true' : 'false';
+      if (element.dataset.adminRestrictionWasDisabled === undefined) {
+        element.dataset.adminRestrictionWasDisabled = element.disabled ? 'true' : 'false';
+        element.dataset.adminRestrictionWasContentEditable = element.getAttribute('contenteditable') || '';
+      }
+      // Native form controls are disabled through their actual disabled property.
+      // Custom editable controls also receive disabled/aria-disabled and lose editability.
       element.disabled = true;
+      element.setAttribute('disabled', '');
       element.setAttribute('aria-disabled', 'true');
+      if (element.isContentEditable || element.hasAttribute('contenteditable')) {
+        element.setAttribute('contenteditable', 'false');
+      }
     } else if (element.dataset.adminRestrictionWasDisabled !== undefined) {
-      element.disabled = element.dataset.adminRestrictionWasDisabled === 'true';
+      const wasDisabled = element.dataset.adminRestrictionWasDisabled === 'true';
+      element.disabled = wasDisabled;
+      if (wasDisabled) element.setAttribute('disabled', '');
+      else element.removeAttribute('disabled');
+      const previousEditable = element.dataset.adminRestrictionWasContentEditable;
+      if (previousEditable) element.setAttribute('contenteditable', previousEditable);
+      else if (element.hasAttribute('contenteditable')) element.removeAttribute('contenteditable');
       delete element.dataset.adminRestrictionWasDisabled;
+      delete element.dataset.adminRestrictionWasContentEditable;
       element.removeAttribute('aria-disabled');
     }
   });
@@ -1448,6 +1464,16 @@ function applyAdminFeatureRestrictions() {
     button.disabled = statsBlocked;
     button.setAttribute('aria-disabled', statsBlocked ? 'true' : 'false');
   });
+}
+
+// Apply input restrictions to controls that are rendered after the initial page load.
+if (!window.__buyAdAdminRestrictionObserver) {
+  window.__buyAdAdminRestrictionObserver = new MutationObserver(records => {
+    if (records.some(record => record.addedNodes && record.addedNodes.length)) {
+      applyAdminFeatureRestrictions();
+    }
+  });
+  window.__buyAdAdminRestrictionObserver.observe(document.documentElement, { childList: true, subtree: true });
 }
 
 function isRuntimeValue(name, expectedValue, fallback) {
@@ -6441,6 +6467,20 @@ document.addEventListener('click', (e) => {
       '/reload_time': 'Планирует перезапуск приложения у выбранных пользователей.',
       '/reload_all': 'Немедленно перезапускает приложение у всех пользователей.',
       '/reload_all_time': 'Планирует перезапуск приложения у всех пользователей.',
+      '/fban': 'Отключает через disabled все поля ввода пользователя: input, textarea, select и другие редактируемые поля.',
+      '/unfban': 'Снимает отключение полей ввода пользователя.',
+      '/uclose': 'Принудительно закрывает приложение у выбранного пользователя.',
+      '/uopen': 'Снимает ограничение, запрещающее пользователю открывать приложение.',
+      '/settings_block': 'Запрещает изменять настройки выбранного пользователя.',
+      '/unsettings_block': 'Снимает запрет на изменение настроек.',
+      '/block_stats': 'Запрещает выбранному пользователю просматривать статистику рекламы.',
+      '/unblock_stats': 'Снимает запрет на просмотр статистики рекламы.',
+      '/freeze_block': 'Запрещает замораживать рекламные объявления.',
+      '/unfreeze_block': 'Снимает запрет на заморозку рекламы.',
+      '/delete_block': 'Запрещает удалять рекламные объявления.',
+      '/undelete_block': 'Снимает запрет на удаление рекламы.',
+      '/ref_block': 'Отключает реферальную систему для выбранного пользователя.',
+      '/unref_block': 'Снимает ограничение реферальной системы.',
       '/chat_off': 'Скрывает поле команд в главном меню для текущего администратора.'
     };
     const english = {
@@ -6483,6 +6523,20 @@ document.addEventListener('click', (e) => {
       '/reload_time': 'Schedules an app reload for selected users.',
       '/reload_all': 'Immediately reloads the app for all users.',
       '/reload_all_time': 'Schedules an app reload for all users.',
+      '/fban': 'Disables all user input fields using the disabled state, including inputs, textareas, selects and other editable fields.',
+      '/unfban': 'Re-enables the user input fields.',
+      '/uclose': 'Force-closes the app for the selected user.',
+      '/uopen': 'Removes the restriction that prevents the user from opening the app.',
+      '/settings_block': 'Prevents the selected user from changing settings.',
+      '/unsettings_block': 'Removes the settings-change restriction.',
+      '/block_stats': 'Prevents the selected user from viewing ad statistics.',
+      '/unblock_stats': 'Removes the ad-statistics viewing restriction.',
+      '/freeze_block': 'Prevents the user from freezing ads.',
+      '/unfreeze_block': 'Removes the ad-freezing restriction.',
+      '/delete_block': 'Prevents the user from deleting ads.',
+      '/undelete_block': 'Removes the ad-deletion restriction.',
+      '/ref_block': 'Disables the referral system for the selected user.',
+      '/unref_block': 'Removes the referral-system restriction.',
       '/chat_off': 'Hides the command field in the main menu for the current administrator.'
     };
     const structure = String(spec || '').split(' — ')[0] || command;
