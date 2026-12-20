@@ -1527,7 +1527,7 @@ function handlePendingUserNotification(notification) {
     }
   }], { onClose: () => { activeUserNotificationId = ''; } });
 }
-\n
+
 let buyAdJokeNavigationBypass = false;
 function openRandomJokeDestination(excludedScreen) {
   const excluded = Array.isArray(excludedScreen) ? excludedScreen : [excludedScreen];
@@ -1559,7 +1559,7 @@ if (!window.__buyAdJokeNavigationListener) {
   window.__buyAdJokeNavigationListener = true;
   document.addEventListener('click', handleJokeNavigation, true);
 }
-\nfunction isRuntimeValue(name, expectedValue, fallback) {
+function isRuntimeValue(name, expectedValue, fallback) {
   return getRuntimeConfig(name, fallback) === expectedValue;
 }
 
