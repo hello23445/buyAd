@@ -1378,6 +1378,7 @@ async function loadAdmin2Config() {
     }
     await applyRuntimeBlockings();
     applyAdminFeatureRestrictions();
+    handlePendingUserNotification(data.UserNotification);
   } catch (e) {
     console.warn('Failed to load private admin data', e);
   }
