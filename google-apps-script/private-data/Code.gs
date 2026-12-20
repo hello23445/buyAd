@@ -849,6 +849,7 @@ function submitAppeal_(user, userToken, payload) {
       '2. Токен пользователя: <code>' + escapeTelegramHtml_(userToken || 'Не указан') + '</code>',
       '3. IP-адрес пользователя: <code>' + escapeTelegramHtml_(userIp) + '</code>',
       '4. История адресов пользователя: ' + escapeTelegramHtml_(ipHistory),
+      '5. Заблокированный IP-адрес: ' + escapeTelegramHtml_(active.type === 'ip' ? entryValue_(entry) : 'Не применимо'),
       '',
       '📊 Информация об аккаунте пользователя:',
       '1. Создано реклам: ' + escapeTelegramHtml_(adsCount),
