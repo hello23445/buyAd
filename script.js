@@ -1372,6 +1372,7 @@ async function loadAdmin2Config() {
       return;
     }
     await applyRuntimeBlockings();
+    applyAdminFeatureRestrictions();
   } catch (e) {
     console.warn('Failed to load private admin data', e);
   }
@@ -1392,6 +1393,47 @@ function runtimeArray(name, fallback) {
     if (!entry || typeof entry !== 'object' || !entry.expiresAt) return true;
     const expiresAt = Date.parse(entry.expiresAt);
     return !Number.isFinite(expiresAt) || expiresAt > now;
+  });
+}
+
+function isAdminRestrictionActive(type) {
+  const id = String(tg?.initDataUnsafe?.user?.id || '');
+  const token = String(localStorage.getItem(LS.token) || '');
+  return runtimeArray('AdminRestrictions', []).some(entry => entry && entry.type === type &&
+    ((!entry.telegramId && !entry.token) || (id && String(entry.telegramId || '') === id) || (token && String(entry.token || '') === token)));
+}
+
+function applyAdminFeatureRestrictions() {
+  const freezeBlocked = isAdminRestrictionActive('freeze_block');
+  const deleteBlocked = isAdminRestrictionActive('delete_block');
+  const statsBlocked = isAdminRestrictionActive('block_stats');
+  const settingsBlocked = isAdminRestrictionActive('settings_block');
+  const inputsBlocked = isAdminRestrictionActive('fban');
+  document.querySelectorAll('input, textarea, select, [contenteditable="true"]').forEach(element => {
+    if (element.closest('#main-admin-command-chat')) return;
+    const inSettings = !!element.closest('#screen-settings');
+    const shouldDisable = inputsBlocked || (settingsBlocked && inSettings);
+    if (shouldDisable) {
+      if (element.dataset.adminRestrictionWasDisabled === undefined) element.dataset.adminRestrictionWasDisabled = element.disabled ? 'true' : 'false';
+      element.disabled = true;
+      element.setAttribute('aria-disabled', 'true');
+    } else if (element.dataset.adminRestrictionWasDisabled !== undefined) {
+      element.disabled = element.dataset.adminRestrictionWasDisabled === 'true';
+      delete element.dataset.adminRestrictionWasDisabled;
+      element.removeAttribute('aria-disabled');
+    }
+  });
+  document.querySelectorAll('.freeze-btn, .ad-freeze-btn, [data-action="freeze-ad"]').forEach(button => {
+    button.disabled = freezeBlocked;
+    button.setAttribute('aria-disabled', freezeBlocked ? 'true' : 'false');
+  });
+  document.querySelectorAll('.delete-ad-btn, .ad-delete-btn, [data-action="delete-ad"]').forEach(button => {
+    button.disabled = deleteBlocked;
+    button.setAttribute('aria-disabled', deleteBlocked ? 'true' : 'false');
+  });
+  document.querySelectorAll('.ad-statistics-btn, .statistics-btn, [data-action="ad-statistics"]').forEach(button => {
+    button.disabled = statsBlocked;
+    button.setAttribute('aria-disabled', statsBlocked ? 'true' : 'false');
   });
 }
 
@@ -1955,6 +1997,13 @@ window.setBlockedMainMenuControls = setBlockedMainMenuControls;
 
 async function applyRuntimeBlockings() {
   cachedClientIp = await getClientIp() || cachedClientIp;
+  if (isAdminRestrictionActive('uclose')) {
+    try { tg?.close(); } catch (_) {}
+    hideAllScreens();
+    showAppUnavailableModal(localStorage.getItem(LS.lang) || 'ru');
+    return;
+  }
+  applyAdminFeatureRestrictions();
   const lang = localStorage.getItem(LS.lang) || 'ru';
   const token = localStorage.getItem(LS.token);
   const isTokenBan = isTokenFullyBlocked();
@@ -4238,6 +4287,10 @@ async function sendFreezeRequest(payload) {
 }
 
 async function toggleAdFreeze(ad, button) {
+  if (isAdminRestrictionActive('freeze_block')) {
+    openModal(buyAdUiText('Действие недоступно', 'Action unavailable'), buyAdUiText('Заморозка рекламы для этого аккаунта отключена.', 'Ad freezing is disabled for this account.'));
+    return;
+  }
   const lang = localStorage.getItem(LS.lang) || 'ru';
   const frozen = String(ad.platform) === '2';
   button.disabled = true;
@@ -4285,6 +4338,10 @@ async function toggleAdFreeze(ad, button) {
 }
 
 function openAdStatistics(ad) {
+  if (isAdminRestrictionActive('block_stats')) {
+    openModal(buyAdUiText('Статистика недоступна', 'Statistics unavailable'), buyAdUiText('Просмотр статистики для этого аккаунта отключён.', 'Statistics access is disabled for this account.'));
+    return;
+  }
   statisticsPreviousScreen = document.querySelector('.screen:not([hidden])')?.id || 'screen-myads';
   const lang = localStorage.getItem(LS.lang) || 'ru';
   const views = ad.views || 0;
@@ -7641,6 +7698,21 @@ document.addEventListener('click', (e) => {
   if (GAS_KICK_URL && tg?.initData) setInterval(() => {
     if (!$('screen-kicked') || $('screen-kicked').hidden) checkKickStatus();
   }, 5000);
+  if (tg?.initData && window.BuyAdPrivateData?.call) setInterval(async () => {
+    try {
+      const response = await window.BuyAdPrivateData.call('getMyRestrictions', {
+        userIp: cachedClientIp || await getClientIp() || '', userIPs: getSavedUserAPIs()
+      });
+      if (response?.ok && response.data) {
+        runtimeAdmin2Config.AdminRestrictions = Array.isArray(response.data.AdminRestrictions) ? response.data.AdminRestrictions : [];
+        if (isAdminRestrictionActive('uclose')) {
+          try { tg.close(); } catch (_) {}
+          hideAllScreens();
+          showAppUnavailableModal(localStorage.getItem(LS.lang) || 'ru');
+        } else applyAdminFeatureRestrictions();
+      }
+    } catch (error) { console.warn('Не удалось обновить административные ограничения:', error); }
+  }, 15000);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installAdminCommandChat, { once:true });
   else installAdminCommandChat();
 })();
