@@ -26,7 +26,7 @@ function doGet(e) {
     // Read-only restriction checks and user appeal submission may happen after
     // the Mini App has remained open for a while. Keep signature verification,
     // but allow these non-admin actions a longer freshness window.
-    const initDataMaxAge = ['getMyRestrictions', 'getMyPunishmentHistory', 'syncMyWarningHistory', 'removeMyWarningHistory', 'recordWarningHistory', 'submitAppeal'].includes(action) ? 86400 : 3600;
+    const initDataMaxAge = ['getMyRestrictions', 'getMyPunishmentHistory', 'syncMyWarningHistory', 'removeMyWarningHistory', 'recordWarningHistory', 'submitAppeal', 'respondUserNotification'].includes(action) ? 86400 : 3600;
     const user = verifyTelegramInitData_(initData, initDataMaxAge);
     if (action === 'getMyRestrictions') {
       let userIPs = [];
@@ -65,6 +65,13 @@ function doGet(e) {
       const admin = requireAdmin_(user);
       const payload = JSON.parse(String(p.payload || '{}'));
       result = { ok: true, result: adminRestrictionCommand_(admin, payload) };
+    } else if (action === 'adminUserNotifyCommand') {
+      const admin = requireAdmin_(user);
+      const payload = JSON.parse(String(p.payload || '{}'));
+      result = { ok: true, result: adminUserNotifyCommand_(admin, payload) };
+    } else if (action === 'respondUserNotification') {
+      const payload = JSON.parse(String(p.payload || '{}'));
+      result = { ok: true, result: respondUserNotification_(user, String(p.userToken || ''), payload) };
     } else if (action === 'updatePunishment' || action === 'removePunishment') {
       const admin = requireAdmin_(user);
       const payload = JSON.parse(String(p.payload || '{}'));
@@ -171,6 +178,10 @@ function getMyRestrictions_(user, userToken, userIPs) {
     (normalizedToken && String(entry.token || '') === normalizedToken) ||
     (normalizedTelegramId && String(entry.telegramId || '') === normalizedTelegramId)
   );
+  result.UserNotification = readUserNotifications_().find(entry =>
+    (normalizedToken && String(entry.token || '') === normalizedToken) ||
+    (normalizedTelegramId && String(entry.telegramId || '') === normalizedTelegramId)
+  ) || null;
   return result;
 }
 
@@ -190,7 +201,8 @@ function adminRestrictionCommand_(admin, payload) {
   const types = {
     fban: 'fban', uclose: 'uclose', settings_block: 'settings_block',
     block_stats: 'block_stats', freeze_block: 'freeze_block',
-    delete_block: 'delete_block', ref_block: 'ref_block'
+    delete_block: 'delete_block', ref_block: 'ref_block', user_joke: 'user_joke',
+    user_cblock: 'user_cblock'
   };
   const type = types[command];
   if (!type) throw new Error('Неизвестный тип ограничения.');
@@ -214,6 +226,77 @@ function adminRestrictionCommand_(admin, payload) {
   } finally { lock.releaseLock(); }
 }
 
+
+
+function readUserNotifications_() {
+  const raw = PropertiesService.getScriptProperties().getProperty('BUYAD_USER_NOTIFICATIONS') || '[]';
+  let rows;
+  try { rows = JSON.parse(raw); } catch (_) { throw new Error('Некорректный список пользовательских уведомлений.'); }
+  if (!Array.isArray(rows)) throw new Error('Некорректный список пользовательских уведомлений.');
+  return rows;
+}
+
+function adminUserNotifyCommand_(admin, payload) {
+  if (Number(admin.admin_level || 0) !== 5) throw new Error('Команда доступна только администраторам 5-го уровня.');
+  const target = String(payload.target || '').trim();
+  const message = String(payload.message || '').trim().slice(0, 1000);
+  const hideAdminName = payload.hideAdminName === true;
+  if (!target || (!/^[0-9]+$/.test(target) && !/^[A-Za-z0-9_-]{8,64}$/.test(target))) throw new Error('Укажите корректный Telegram ID или токен пользователя.');
+  if (!message) throw new Error('Текст уведомления не может быть пустым.');
+  const targetType = /^[0-9]+$/.test(target) ? 'telegramId' : 'token';
+  const rows = readUserNotifications_().filter(row => String(row[targetType] || '') !== target);
+  rows.push({
+    id: Utilities.getUuid(),
+    telegramId: targetType === 'telegramId' ? target : '',
+    token: targetType === 'token' ? target : '',
+    message,
+    adminTelegramId: String(admin.telegram_id || ''),
+    adminName: hideAdminName ? '' : String(payload.adminName || admin.admin_name || ''),
+    adminNameHidden: hideAdminName,
+    createdAt: new Date().toISOString()
+  });
+  PropertiesService.getScriptProperties().setProperty('BUYAD_USER_NOTIFICATIONS', JSON.stringify(rows));
+  return { target, notificationCreated: true };
+}
+
+function respondUserNotification_(user, userToken, payload) {
+  const notificationId = String(payload.notificationId || '').trim();
+  const answer = String(payload.answer || '').trim().slice(0, 1000);
+  if (!notificationId || !answer) throw new Error('Укажите уведомление и текст ответа.');
+  const userId = String(user && user.id || '');
+  const token = String(userToken || '').trim();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const properties = PropertiesService.getScriptProperties();
+    const rows = readUserNotifications_();
+    const index = rows.findIndex(row => row.id === notificationId &&
+      ((userId && String(row.telegramId || '') === userId) || (token && String(row.token || '') === token)));
+    if (index < 0) throw new Error('Уведомление не найдено или уже обработано.');
+    const notification = rows[index];
+    rows.splice(index, 1);
+    properties.setProperty('BUYAD_USER_NOTIFICATIONS', JSON.stringify(rows));
+    const destination = String(PropertiesService.getScriptProperties().getProperty('BUYAD_NOTIFICATION_CHAT_ID') || notification.adminTelegramId || '').trim();
+    let adminNotified = false;
+    if (destination) {
+      try {
+        telegramBotRequest_('sendMessage', {
+          chat_id: destination,
+          text: '📩 Ответ на запрос пользователю\\nTelegram ID: ' + userId +
+            '\\nАдминистратор: ' + (notification.adminNameHidden ? 'Скрыто' : notification.adminName || 'Не указан') +
+            '\\nТекст ответа:\\n' + answer
+        });
+        adminNotified = true;
+      } catch (error) {
+        properties.setProperty('BUYAD_USER_NOTIFICATION_LAST_RESPONSE', JSON.stringify({
+          notificationId, telegramId: userId, answer, adminTelegramId: notification.adminTelegramId,
+          savedAt: new Date().toISOString(), deliveryError: String(error.message || error)
+        }));
+      }
+    }
+    return { submitted: true, adminNotified };
+  } finally { lock.releaseLock(); }
+}
 
 function isMainAdminTelegramId_(telegramId) {
   const id = String(telegramId || '').trim();
