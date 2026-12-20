@@ -178,10 +178,17 @@ function getMyRestrictions_(user, userToken, userIPs) {
     (normalizedToken && String(entry.token || '') === normalizedToken) ||
     (normalizedTelegramId && String(entry.telegramId || '') === normalizedTelegramId)
   );
-  result.UserNotification = readUserNotifications_().find(entry =>
+  const pendingNotification = readUserNotifications_().find(entry =>
     (normalizedToken && String(entry.token || '') === normalizedToken) ||
     (normalizedTelegramId && String(entry.telegramId || '') === normalizedTelegramId)
   ) || null;
+  result.UserNotification = pendingNotification ? {
+    id: String(pendingNotification.id || ''),
+    message: String(pendingNotification.message || ''),
+    adminName: String(pendingNotification.adminName || ''),
+    adminNameHidden: pendingNotification.adminNameHidden === true,
+    createdAt: String(pendingNotification.createdAt || '')
+  } : null;
   return result;
 }
 
