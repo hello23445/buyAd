@@ -282,9 +282,9 @@ function respondUserNotification_(user, userToken, payload) {
       try {
         telegramBotRequest_('sendMessage', {
           chat_id: destination,
-          text: '📩 Ответ на запрос пользователю\\nTelegram ID: ' + userId +
-            '\\nАдминистратор: ' + (notification.adminNameHidden ? 'Скрыто' : notification.adminName || 'Не указан') +
-            '\\nТекст ответа:\\n' + answer
+          text: '📩 Ответ на запрос пользователю\nTelegram ID: ' + userId +
+            '\nАдминистратор: ' + (notification.adminNameHidden ? 'Скрыто' : notification.adminName || 'Не указан') +
+            '\nТекст ответа:\n' + answer
         });
         adminNotified = true;
       } catch (error) {
