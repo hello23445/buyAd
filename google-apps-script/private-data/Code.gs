@@ -59,6 +59,10 @@ function doGet(e) {
     } else if (action === 'getAdminData') {
       const admin = requireAdmin_(user);
       result = { ok: true, admin: publicAdmin_(admin), data: readAllData_() };
+    } else if (action === 'adminRestrictionCommand') {
+      const admin = requireAdmin_(user);
+      const payload = JSON.parse(String(p.payload || '{}'));
+      result = { ok: true, result: adminRestrictionCommand_(admin, payload) };
     } else if (action === 'updatePunishment' || action === 'removePunishment') {
       const admin = requireAdmin_(user);
       const payload = JSON.parse(String(p.payload || '{}'));
@@ -161,7 +165,51 @@ function getMyRestrictions_(user, userToken, userIPs) {
     // Return the original full records, including reason, administrator and duration metadata.
     result[name] = (all[name] || []).filter(entry => matchesUser(entry, name));
   });
+  result.AdminRestrictions = readAdminRestrictions_().filter(entry =>
+    (normalizedToken && String(entry.token || '') === normalizedToken) ||
+    (normalizedTelegramId && String(entry.telegramId || '') === normalizedTelegramId)
+  );
   return result;
+}
+
+function readAdminRestrictions_() {
+  const raw = PropertiesService.getScriptProperties().getProperty('BUYAD_ADMIN_RESTRICTIONS') || '[]';
+  let rows;
+  try { rows = JSON.parse(raw); } catch (_) { throw new Error('Некорректный список административных ограничений.'); }
+  if (!Array.isArray(rows)) throw new Error('Некорректный список административных ограничений.');
+  return rows;
+}
+
+function adminRestrictionCommand_(admin, payload) {
+  if (Number(admin.admin_level || 0) !== 5) throw new Error('Команды доступны только администраторам 5-го уровня.');
+  const command = String(payload.command || '').toLowerCase();
+  const target = String(payload.target || '').trim();
+  const enabled = payload.enabled === true;
+  const types = {
+    fban: 'fban', uclose: 'uclose', settings_block: 'settings_block',
+    block_stats: 'block_stats', freeze_block: 'freeze_block',
+    delete_block: 'delete_block', ref_block: 'ref_block'
+  };
+  const type = types[command];
+  if (!type) throw new Error('Неизвестный тип ограничения.');
+  if (!target || (!/^\\d+$/.test(target) && !/^[A-Za-z0-9_-]{8,64}$/.test(target))) {
+    throw new Error('Укажите корректный Telegram ID или токен пользователя.');
+  }
+  const targetType = /^\\d+$/.test(target) ? 'telegramId' : 'token';
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const properties = PropertiesService.getScriptProperties();
+    const rows = readAdminRestrictions_();
+    const matches = row => row.type === type && String(row[targetType] || '') === target;
+    const before = rows.length;
+    const next = rows.filter(row => !matches(row));
+    if (enabled) {
+      next.push({ type, [targetType]: target, token: targetType === 'token' ? target : '', telegramId: targetType === 'telegramId' ? target : '', issuedBy: String(admin.telegram_id || ''), issuedByName: String(admin.admin_name || ''), issuedAt: new Date().toISOString() });
+    }
+    properties.setProperty('BUYAD_ADMIN_RESTRICTIONS', JSON.stringify(next));
+    return { type, target, enabled, changed: enabled || next.length !== before };
+  } finally { lock.releaseLock(); }
 }
 
 
