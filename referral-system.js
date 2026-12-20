@@ -819,6 +819,11 @@
   };
 
   async function openReferralScreen() {
+    if (window.BuyAdAdminRestrictionActive?.('ref_block')) {
+      showScreen();
+      setPageMessage(text('Для этого аккаунта доступ к реферальной системе отключён.', 'Referral access is disabled for this account.'), 'is-warning');
+      return;
+    }
     showScreen();
     if (window.BuyAdWarnings?.isReferralDisabled?.()) {
       setPageMessage(text('Реферальная система отключена: у аккаунта есть активное предупреждение. Она станет доступна после снятия всех предупреждений.', 'Referral system is disabled while your account has an active warning. It will become available after all warnings are removed.'), 'is-warning');
@@ -989,6 +994,11 @@
       nav.addEventListener('click', async event => {
         event.preventDefault();
         event.stopPropagation();
+        if (window.BuyAdAdminRestrictionActive?.('ref_block')) {
+          showScreen();
+          setPageMessage(text('Для этого аккаунта доступ к реферальной системе отключён.', 'Referral access is disabled for this account.'), 'is-warning');
+          return;
+        }
         if (nav.dataset.blockedAccessDisabled === 'true' || document.getElementById('screen-blocked')?.hidden === false) {
           nav.disabled = true;
           return;
