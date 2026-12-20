@@ -6495,6 +6495,7 @@ document.addEventListener('click', (e) => {
     const groups = [
       { title: buyAdUiText('Проверка и работа с пользователями','Review and users'), commands:['/c','/relist','/users','/user','/plist','/stats','/alist','/warn','/unwarn'] },
       { title: buyAdUiText('Блокировки и ограничения','Bans and restrictions'), commands:['/tban','/untban','/sban','/unsban','/tg_ban','/untg_ban','/cblock','/uncblock'] },
+      { title: buyAdUiText('Персональные ограничения','Personal restrictions'), commands:['/fban','/unfban','/uclose','/uopen','/settings_block','/unsettings_block','/block_stats','/unblock_stats','/freeze_block','/unfreeze_block','/delete_block','/undelete_block','/ref_block','/unref_block'] },
       { title: buyAdUiText('Управление приложением','App management'), commands:['/app','/t_notify','/cban','/rban','/payments','/referals','/close_app','/gases'] },
       { title: buyAdUiText('Администраторы','Administrators'), commands:['/add_admin','/change_admin','/delete_admin'] },
       { title: buyAdUiText('Отключение и перезапуск','Disconnect and restart'), commands:['/kick','/kick_all','/reload','/reload_time','/reload_all','/reload_all_time'] },
