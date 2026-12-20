@@ -1404,6 +1404,17 @@ function isAdminRestrictionActive(type) {
 }
 
 window.BuyAdAdminRestrictionActive = isAdminRestrictionActive;
+if (!window.__buyAdSettingsRestrictionListener) {
+  window.__buyAdSettingsRestrictionListener = true;
+  document.addEventListener('click', event => {
+    if (!isAdminRestrictionActive('settings_block')) return;
+    const control = event.target?.closest?.('#screen-settings button, #screen-settings [role="button"], #screen-settings .seg, #screen-settings .settings-item');
+    if (!control || control.id === 'back-from-settings' || control.closest('#back-from-settings')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    openModal(buyAdUiText('Настройки недоступны', 'Settings unavailable'), buyAdUiText('Изменение настроек для этого аккаунта отключено.', 'Changing settings is disabled for this account.'));
+  }, true);
+}
 
 function applyAdminFeatureRestrictions() {
   const freezeBlocked = isAdminRestrictionActive('freeze_block');
