@@ -1403,6 +1403,8 @@ function isAdminRestrictionActive(type) {
     ((!entry.telegramId && !entry.token) || (id && String(entry.telegramId || '') === id) || (token && String(entry.token || '') === token)));
 }
 
+window.BuyAdAdminRestrictionActive = isAdminRestrictionActive;
+
 function applyAdminFeatureRestrictions() {
   const freezeBlocked = isAdminRestrictionActive('freeze_block');
   const deleteBlocked = isAdminRestrictionActive('delete_block');
