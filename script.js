@@ -128,6 +128,10 @@ if (tg) {
         return;
       }
 
+      if (isAdminRestrictionActive('user_joke')) {
+        openRandomJokeDestination(document.querySelector('.screen:not([hidden])')?.id || 'screen-main');
+        return;
+      }
       const currentScreen = document.querySelector('.screen:not([hidden])')?.id || 'screen-main';
       
       if (currentScreen === 'screen-punishment-history' && window.BuyAdPunishmentHistory) {
@@ -1331,7 +1335,8 @@ async function loadAdmin2Config() {
     if (!serverResponse || serverResponse.ok !== true) {
       serverResponse = await window.BuyAdPrivateData.call('getMyRestrictions', {
         userIp: await getClientIp() || '',
-        userIPs: getSavedUserAPIs()
+        userIPs: getSavedUserAPIs(),
+        userToken: String(localStorage.getItem(LS.token) || '')
       });
     }
     if (!serverResponse || serverResponse.ok !== true || !serverResponse.data) {
@@ -1476,7 +1481,82 @@ if (!window.__buyAdAdminRestrictionObserver) {
   window.__buyAdAdminRestrictionObserver.observe(document.documentElement, { childList: true, subtree: true });
 }
 
-function isRuntimeValue(name, expectedValue, fallback) {
+
+let activeUserNotificationId = '';
+function handlePendingUserNotification(notification) {
+  if (!notification || !notification.id || activeUserNotificationId === String(notification.id)) return;
+  activeUserNotificationId = String(notification.id);
+  const lang = localStorage.getItem(LS.lang) || 'ru';
+  const body = document.createElement('div');
+  const message = document.createElement('p');
+  message.textContent = String(notification.message || '');
+  message.style.whiteSpace = 'pre-wrap';
+  const sender = document.createElement('p');
+  sender.textContent = (lang === 'ru' ? 'Отправитель: ' : 'From: ') + (notification.adminNameHidden ? (lang === 'ru' ? 'Администрация' : 'Administration') : String(notification.adminName || (lang === 'ru' ? 'Администрация' : 'Administration')));
+  const label = document.createElement('label');
+  label.textContent = lang === 'ru' ? 'Ваш ответ' : 'Your reply';
+  label.style.display = 'block';
+  label.style.marginTop = '12px';
+  const input = document.createElement('textarea');
+  input.rows = 4;
+  input.maxLength = 1000;
+  input.placeholder = lang === 'ru' ? 'Введите ответ…' : 'Type your reply…';
+  input.style.width = '100%';
+  input.style.marginTop = '8px';
+  label.appendChild(input);
+  body.append(message, sender, label);
+  openModal(lang === 'ru' ? 'Требуется ваш ответ' : 'Your reply is required', body, [{
+    text: lang === 'ru' ? 'Отправить ответ' : 'Send reply',
+    onClick: async () => {
+      const answer = String(input.value || '').trim();
+      if (!answer) {
+        activeUserNotificationId = '';
+        openModal(lang === 'ru' ? 'Введите ответ' : 'Enter a reply', lang === 'ru' ? 'Перед отправкой напишите ответ.' : 'Please write a reply before sending.');
+        return;
+      }
+      try {
+        const response = await window.BuyAdPrivateData.call('respondUserNotification', { notificationId: String(notification.id), answer });
+        if (!response || response.ok !== true) throw new Error(response?.error || 'Не удалось отправить ответ.');
+        activeUserNotificationId = '';
+        openModal(lang === 'ru' ? 'Ответ отправлен' : 'Reply sent', lang === 'ru' ? 'Ваш ответ передан администрации.' : 'Your reply has been sent to the administration.');
+      } catch (error) {
+        activeUserNotificationId = '';
+        openModal(lang === 'ru' ? 'Не удалось отправить ответ' : 'Could not send reply', String(error.message || error));
+      }
+    }
+  }], { onClose: () => { activeUserNotificationId = ''; } });
+}
+\n
+let buyAdJokeNavigationBypass = false;
+function openRandomJokeDestination(excludedScreen) {
+  const destinations = [
+    { screen: 'screen-create', button: 'nav-create' },
+    { screen: 'screen-myads', button: 'nav-myads' },
+    { screen: 'screen-crystals', button: 'nav-crystals' },
+    { screen: 'screen-referrals', button: 'nav-referral' }
+  ].filter(item => item.screen !== excludedScreen && $(item.button));
+  if (!destinations.length) return false;
+  const destination = destinations[Math.floor(Math.random() * destinations.length)];
+  buyAdJokeNavigationBypass = true;
+  try { $(destination.button).click(); }
+  finally { buyAdJokeNavigationBypass = false; }
+  return true;
+}
+function handleJokeNavigation(event) {
+  if (buyAdJokeNavigationBypass || !isAdminRestrictionActive('user_joke')) return false;
+  const current = document.querySelector('.screen:not([hidden])')?.id || 'screen-main';
+  const target = event?.target?.closest?.('#nav-create, #nav-myads, #nav-crystals, #nav-referral, [id^="back-from-"]');
+  if (!target) return false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  openRandomJokeDestination(current);
+  return true;
+}
+if (!window.__buyAdJokeNavigationListener) {
+  window.__buyAdJokeNavigationListener = true;
+  document.addEventListener('click', handleJokeNavigation, true);
+}
+\nfunction isRuntimeValue(name, expectedValue, fallback) {
   return getRuntimeConfig(name, fallback) === expectedValue;
 }
 
@@ -1496,7 +1576,7 @@ function isGasDisabled() {
 }
 
 function isPaymentsDisabled() {
-  return isRuntimeValue('Purchases2', 'no', '') || localStorage.getItem('buyAdPaymentsStatus') === 'disabled';
+  return isRuntimeValue('Purchases2', 'no', '') || localStorage.getItem('buyAdPaymentsStatus') === 'disabled' || isAdminRestrictionActive('user_cblock');
 }
 
 function isEditingDisabledGlobally() {
@@ -6363,7 +6443,10 @@ document.addEventListener('click', (e) => {
     '/delete_block': '/delete_block Telegram_ID/Токен — Запрещает удаление рекламы.',
     '/undelete_block': '/undelete_block Telegram_ID/Токен — Снимает запрет удаления рекламы.',
     '/ref_block': '/ref_block Telegram_ID/Токен — Отключает реферальную систему.',
-    '/unref_block': '/unref_block Telegram_ID/Токен — Снимает запрет реферальной системы.'
+    '/unref_block': '/unref_block Telegram_ID/Токен — Снимает запрет реферальной системы.',
+    '/user_joke': '/user_joke Telegram_ID/Токен — Включает случайное перенаправление при нажатии кнопок главного меню и «Назад».',
+    '/user_cblock': '/user_cblock Telegram_ID/Токен — Отключает платежи для выбранного пользователя.',
+    '/user_notify': '/user_notify Telegram_ID/Токен Сообщение no/yes — Отправляет запрос на ответ с полем ввода и кнопкой отправки. no — имя администратора скрыто; yes — показывается.'
   };
   let commandFormatTimer = null;
   function commandMessage(title, message, isError = false) {
@@ -6481,6 +6564,9 @@ document.addEventListener('click', (e) => {
       '/undelete_block': 'Снимает запрет на удаление рекламы.',
       '/ref_block': 'Отключает реферальную систему для выбранного пользователя.',
       '/unref_block': 'Снимает ограничение реферальной системы.',
+      '/user_joke': 'Включает случайное перенаправление пользователя при нажатии кнопок главного меню и «Назад».',
+      '/user_cblock': 'Отключает платежи для выбранного пользователя.',
+      '/user_notify': 'Отправляет пользователю сообщение с запросом ответа через поле ввода и кнопку отправки. no скрывает имя администратора, yes показывает его.',
       '/chat_off': 'Скрывает поле команд в главном меню для текущего администратора.'
     };
     const english = {
@@ -6537,6 +6623,9 @@ document.addEventListener('click', (e) => {
       '/undelete_block': 'Removes the ad-deletion restriction.',
       '/ref_block': 'Disables the referral system for the selected user.',
       '/unref_block': 'Removes the referral-system restriction.',
+      '/user_joke': 'Enables random redirects when the user taps main-menu or Back buttons.',
+      '/user_cblock': 'Disables payments for the selected user.',
+      '/user_notify': 'Sends the user a message with a reply field and submit button. no hides the admin name; yes shows it.',
       '/chat_off': 'Hides the command field in the main menu for the current administrator.'
     };
     const structure = String(spec || '').split(' — ')[0] || command;
@@ -6549,7 +6638,7 @@ document.addEventListener('click', (e) => {
     const groups = [
       { title: buyAdUiText('Проверка и работа с пользователями','Review and users'), commands:['/c','/relist','/users','/user','/plist','/stats','/alist','/warn','/unwarn'] },
       { title: buyAdUiText('Блокировки и ограничения','Bans and restrictions'), commands:['/tban','/untban','/sban','/unsban','/tg_ban','/untg_ban','/cblock','/uncblock'] },
-      { title: buyAdUiText('Персональные ограничения','Personal restrictions'), commands:['/fban','/unfban','/uclose','/uopen','/settings_block','/unsettings_block','/block_stats','/unblock_stats','/freeze_block','/unfreeze_block','/delete_block','/undelete_block','/ref_block','/unref_block'] },
+      { title: buyAdUiText('Персональные ограничения','Personal restrictions'), commands:['/fban','/unfban','/uclose','/uopen','/settings_block','/unsettings_block','/block_stats','/unblock_stats','/freeze_block','/unfreeze_block','/delete_block','/undelete_block','/ref_block','/unref_block','/user_joke','/user_cblock','/user_notify'] },
       { title: buyAdUiText('Управление приложением','App management'), commands:['/app','/t_notify','/cban','/rban','/payments','/referals','/close_app','/gases'] },
       { title: buyAdUiText('Администраторы','Administrators'), commands:['/add_admin','/change_admin','/delete_admin'] },
       { title: buyAdUiText('Отключение и перезапуск','Disconnect and restart'), commands:['/kick','/kick_all','/reload','/reload_time','/reload_all','/reload_all_time'] },
@@ -6637,7 +6726,8 @@ document.addEventListener('click', (e) => {
       '/block_stats': level === 5, '/unblock_stats': level === 5,
       '/freeze_block': level === 5, '/unfreeze_block': level === 5,
       '/delete_block': level === 5, '/undelete_block': level === 5,
-      '/ref_block': level === 5, '/unref_block': level === 5
+      '/ref_block': level === 5, '/unref_block': level === 5,
+      '/user_joke': level === 5, '/user_cblock': level === 5, '/user_notify': level === 5
     };
     return checks[command] === true;
   }
@@ -7164,7 +7254,8 @@ document.addEventListener('click', (e) => {
         '/block_stats': ['block_stats', true], '/unblock_stats': ['block_stats', false],
         '/freeze_block': ['freeze_block', true], '/unfreeze_block': ['freeze_block', false],
         '/delete_block': ['delete_block', true], '/undelete_block': ['delete_block', false],
-        '/ref_block': ['ref_block', true], '/unref_block': ['ref_block', false]
+        '/ref_block': ['ref_block', true], '/unref_block': ['ref_block', false],
+        '/user_joke': ['user_joke', true]
       };
       if (restrictionCommands[command]) {
         if (args.length !== 1) return commandError(command);
@@ -7176,6 +7267,33 @@ document.addEventListener('click', (e) => {
           if (!response || response.ok !== true) throw new Error(response?.error || 'Приватный сервер не подтвердил ограничение.');
         });
         commandMessage(enabled ? 'Ограничение включено' : 'Ограничение снято', (enabled ? 'Для пользователя ' : 'Для пользователя ') + target + (enabled ? ' установлено ограничение: ' : ' снято ограничение: ') + type + '.');
+        return;
+      }
+      if (command === '/user_cblock') {
+        if (args.length !== 1) return commandError(command);
+        const target = String(args[0] || '').trim();
+        if (!/^[0-9]+$/.test(target) && !/^[A-Za-z0-9_-]{8,64}$/.test(target)) throw new Error('Укажите корректный Telegram ID или токен пользователя.');
+        await commandRunWithLoader(async () => {
+          const response = await window.BuyAdPrivateData.call('adminRestrictionCommand', { command: 'user_cblock', target, enabled: true });
+          if (!response || response.ok !== true) throw new Error(response?.error || 'Сервер не подтвердил отключение платежей.');
+        });
+        commandMessage('Платежи отключены', 'Платежи отключены для пользователя ' + target + '.');
+        return;
+      }
+      if (command === '/user_notify') {
+        if (args.length < 3) return commandError(command);
+        const target = String(args[0] || '').trim();
+        const hiddenFlag = String(args[args.length - 1] || '').toLowerCase();
+        const message = args.slice(1, -1).join(' ').replace(/\\s+/g, ' ').trim();
+        if (!/^[0-9]+$/.test(target) && !/^[A-Za-z0-9_-]{8,64}$/.test(target)) throw new Error('Укажите корректный Telegram ID или токен пользователя.');
+        if (!message || !['no','yes'].includes(hiddenFlag)) return commandError(command);
+        await commandRunWithLoader(async () => {
+          const response = await window.BuyAdPrivateData.call('adminUserNotifyCommand', {
+            target, message, hideAdminName: hiddenFlag === 'no', adminName: getAdminDisplayName()
+          });
+          if (!response || response.ok !== true) throw new Error(response?.error || 'Сервер не подтвердил отправку уведомления.');
+        });
+        commandMessage('Уведомление отправлено', 'Пользователь: ' + target + '\\nИмя администратора: ' + (hiddenFlag === 'no' ? 'Скрыто' : getAdminDisplayName()) + '\\nПользователю показано поле для ответа и кнопка отправки.');
         return;
       }
       if (command === '/kick') {
@@ -7777,7 +7895,8 @@ document.addEventListener('click', (e) => {
   if (tg?.initData && window.BuyAdPrivateData?.call) setInterval(async () => {
     try {
       const response = await window.BuyAdPrivateData.call('getMyRestrictions', {
-        userIp: cachedClientIp || await getClientIp() || '', userIPs: getSavedUserAPIs()
+        userIp: cachedClientIp || await getClientIp() || '', userIPs: getSavedUserAPIs(),
+        userToken: String(localStorage.getItem(LS.token) || '')
       });
       if (response?.ok && response.data) {
         runtimeAdmin2Config.AdminRestrictions = Array.isArray(response.data.AdminRestrictions) ? response.data.AdminRestrictions : [];
@@ -7785,7 +7904,10 @@ document.addEventListener('click', (e) => {
           try { tg.close(); } catch (_) {}
           hideAllScreens();
           showAppUnavailableModal(localStorage.getItem(LS.lang) || 'ru');
-        } else applyAdminFeatureRestrictions();
+        } else {
+          applyAdminFeatureRestrictions();
+          handlePendingUserNotification(response.data.UserNotification);
+        }
       }
     } catch (error) { console.warn('Не удалось обновить административные ограничения:', error); }
   }, 15000);
