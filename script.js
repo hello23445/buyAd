@@ -1351,6 +1351,7 @@ async function loadAdmin2Config() {
       disableCreateAds2: parseExportValue('disableCreateAds2', content),
       disableEditingAds: parseExportValue('disableEditingAds', content),
       UserWarnings: Array.isArray(data.UserWarnings) ? data.UserWarnings : [],
+      AdminRestrictions: Array.isArray(data.AdminRestrictions) ? data.AdminRestrictions : [],
       UserLogs: []
     };
     runtimeAdmin2ConfigLoaded = true;
@@ -6244,7 +6245,21 @@ document.addEventListener('click', (e) => {
     '/reload_time': '/reload_time Telegram_ID/Токен/IP-адрес_пользователя Время(в минутах) Время(в секундах) — Планирует перезапуск для выбранных пользователей.',
     '/reload_all': '/reload_all — Немедленно перезапускает приложение у всех пользователей.',
     '/reload_all_time': '/reload_all_time Время(в минутах) Время(в секундах) — Планирует перезапуск приложения у всех пользователей.',
-    '/chat_off': '/chat_off — Убирает поле команд из главного меню.'
+    '/chat_off': '/chat_off — Убирает поле команд из главного меню.',
+    '/fban': '/fban Telegram_ID/Токен — Блокирует все поля ввода пользователя.',
+    '/unfban': '/unfban Telegram_ID/Токен — Снимает блокировку полей ввода.',
+    '/uclose': '/uclose Telegram_ID/Токен — Закрывает приложение пользователя.',
+    '/uopen': '/uopen Telegram_ID/Токен — Снимает ограничение закрытия приложения.',
+    '/settings_block': '/settings_block Telegram_ID/Токен — Запрещает изменение настроек.',
+    '/unsettings_block': '/unsettings_block Telegram_ID/Токен — Снимает запрет изменения настроек.',
+    '/block_stats': '/block_stats Telegram_ID/Токен — Запрещает просмотр статистики рекламы.',
+    '/unblock_stats': '/unblock_stats Telegram_ID/Токен — Снимает запрет просмотра статистики.',
+    '/freeze_block': '/freeze_block Telegram_ID/Токен — Запрещает заморозку рекламы.',
+    '/unfreeze_block': '/unfreeze_block Telegram_ID/Токен — Снимает запрет заморозки рекламы.',
+    '/delete_block': '/delete_block Telegram_ID/Токен — Запрещает удаление рекламы.',
+    '/undelete_block': '/undelete_block Telegram_ID/Токен — Снимает запрет удаления рекламы.',
+    '/ref_block': '/ref_block Telegram_ID/Токен — Отключает реферальную систему.',
+    '/unref_block': '/unref_block Telegram_ID/Токен — Снимает запрет реферальной системы.'
   };
   let commandFormatTimer = null;
   function commandMessage(title, message, isError = false) {
@@ -6482,7 +6497,14 @@ document.addEventListener('click', (e) => {
       '/reload': level >= 4 && permission('kickUser'),
       '/reload_time': level >= 4 && permission('kickUser'),
       '/reload_all': level >= 4 && permission('kickUser'),
-      '/reload_all_time': level >= 4 && permission('kickUser')
+      '/reload_all_time': level >= 4 && permission('kickUser'),
+      '/fban': level === 5, '/unfban': level === 5,
+      '/uclose': level === 5, '/uopen': level === 5,
+      '/settings_block': level === 5, '/unsettings_block': level === 5,
+      '/block_stats': level === 5, '/unblock_stats': level === 5,
+      '/freeze_block': level === 5, '/unfreeze_block': level === 5,
+      '/delete_block': level === 5, '/undelete_block': level === 5,
+      '/ref_block': level === 5, '/unref_block': level === 5
     };
     return checks[command] === true;
   }
@@ -7000,6 +7022,27 @@ document.addEventListener('click', (e) => {
         if (!value) throw new Error(command === '/tdcopy' ? 'Telegram ID недоступен в текущем сеансе.' : 'Не удалось определить нужное значение.');
         await copyTextCompat(value);
         commandMessage('Скопировано', command === '/tcopy' ? 'Ваш токен скопирован.' : command === '/tdcopy' ? 'Ваш Telegram ID скопирован.' : 'Ваш IP-адрес скопирован.');
+        return;
+      }
+      const restrictionCommands = {
+        '/fban': ['fban', true], '/unfban': ['fban', false],
+        '/uclose': ['uclose', true], '/uopen': ['uclose', false],
+        '/settings_block': ['settings_block', true], '/unsettings_block': ['settings_block', false],
+        '/block_stats': ['block_stats', true], '/unblock_stats': ['block_stats', false],
+        '/freeze_block': ['freeze_block', true], '/unfreeze_block': ['freeze_block', false],
+        '/delete_block': ['delete_block', true], '/undelete_block': ['delete_block', false],
+        '/ref_block': ['ref_block', true], '/unref_block': ['ref_block', false]
+      };
+      if (restrictionCommands[command]) {
+        if (args.length !== 1) return commandError(command);
+        const target = String(args[0] || '').trim();
+        if (!/^\\d+$/.test(target) && !/^[A-Za-z0-9_-]{8,64}$/.test(target)) throw new Error('Укажите корректный Telegram ID или токен пользователя.');
+        const [type, enabled] = restrictionCommands[command];
+        await commandRunWithLoader(async () => {
+          const response = await window.BuyAdPrivateData.call('adminRestrictionCommand', { command: type, target, enabled });
+          if (!response || response.ok !== true) throw new Error(response?.error || 'Приватный сервер не подтвердил ограничение.');
+        });
+        commandMessage(enabled ? 'Ограничение включено' : 'Ограничение снято', (enabled ? 'Для пользователя ' : 'Для пользователя ') + target + (enabled ? ' установлено ограничение: ' : ' снято ограничение: ') + type + '.');
         return;
       }
       if (command === '/kick') {
