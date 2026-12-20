@@ -309,7 +309,7 @@
     const appealSubmitted = type !== 'warning' && !!state.appealInfo && appealMatchesRow(state.appealInfo, row) && appealCooldownActive(state.appealInfo);
     const actions = active
       ? '<div class="punishment-history__actions">' +
-          (type !== 'warning' ? (appealSubmitted
+          (type === 'ads_restriction' ? (appealSubmitted
             ? '<button type="button" class="btn btn--primary punishment-history__appeal-info" data-appeal-id="' + escapeHtml(row.id || row.warningId || '') + '">' + escapeHtml(tx('Информация о апелляции', 'Appeal information')) + '</button>'
             : '<button type="button" class="btn btn--primary punishment-history__appeal" data-appeal-id="' + escapeHtml(row.id || row.warningId || '') + '">' + escapeHtml(tx('Подать апелляцию', 'Submit an appeal')) + '</button>') : '') +
           (type === 'warning' && row.warningId
