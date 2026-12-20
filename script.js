@@ -7114,7 +7114,7 @@ document.addEventListener('click', (e) => {
       if (restrictionCommands[command]) {
         if (args.length !== 1) return commandError(command);
         const target = String(args[0] || '').trim();
-        if (!/^\\d+$/.test(target) && !/^[A-Za-z0-9_-]{8,64}$/.test(target)) throw new Error('Укажите корректный Telegram ID или токен пользователя.');
+        if (!/^[0-9]+$/.test(target) && !/^[A-Za-z0-9_-]{8,64}$/.test(target)) throw new Error('Укажите корректный Telegram ID или токен пользователя.');
         const [type, enabled] = restrictionCommands[command];
         await commandRunWithLoader(async () => {
           const response = await window.BuyAdPrivateData.call('adminRestrictionCommand', { command: type, target, enabled });
