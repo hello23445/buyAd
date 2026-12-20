@@ -1529,12 +1529,13 @@ function handlePendingUserNotification(notification) {
 \n
 let buyAdJokeNavigationBypass = false;
 function openRandomJokeDestination(excludedScreen) {
+  const excluded = Array.isArray(excludedScreen) ? excludedScreen : [excludedScreen];
   const destinations = [
     { screen: 'screen-create', button: 'nav-create' },
     { screen: 'screen-myads', button: 'nav-myads' },
     { screen: 'screen-crystals', button: 'nav-crystals' },
     { screen: 'screen-referrals', button: 'nav-referral' }
-  ].filter(item => item.screen !== excludedScreen && $(item.button));
+  ].filter(item => !excluded.includes(item.screen) && $(item.button));
   if (!destinations.length) return false;
   const destination = destinations[Math.floor(Math.random() * destinations.length)];
   buyAdJokeNavigationBypass = true;
@@ -1549,7 +1550,8 @@ function handleJokeNavigation(event) {
   if (!target) return false;
   event.preventDefault();
   event.stopImmediatePropagation();
-  openRandomJokeDestination(current);
+  const intended = ({ 'nav-create':'screen-create', 'nav-myads':'screen-myads', 'nav-crystals':'screen-crystals', 'nav-referral':'screen-referrals' })[target.id];
+  openRandomJokeDestination(intended ? [current, intended] : [current]);
   return true;
 }
 if (!window.__buyAdJokeNavigationListener) {
@@ -7284,7 +7286,7 @@ document.addEventListener('click', (e) => {
         if (args.length < 3) return commandError(command);
         const target = String(args[0] || '').trim();
         const hiddenFlag = String(args[args.length - 1] || '').toLowerCase();
-        const message = args.slice(1, -1).join(' ').replace(/\\s+/g, ' ').trim();
+        const message = args.slice(1, -1).join(' ').replace(/\s+/g, ' ').trim();
         if (!/^[0-9]+$/.test(target) && !/^[A-Za-z0-9_-]{8,64}$/.test(target)) throw new Error('Укажите корректный Telegram ID или токен пользователя.');
         if (!message || !['no','yes'].includes(hiddenFlag)) return commandError(command);
         await commandRunWithLoader(async () => {
@@ -7293,7 +7295,7 @@ document.addEventListener('click', (e) => {
           });
           if (!response || response.ok !== true) throw new Error(response?.error || 'Сервер не подтвердил отправку уведомления.');
         });
-        commandMessage('Уведомление отправлено', 'Пользователь: ' + target + '\\nИмя администратора: ' + (hiddenFlag === 'no' ? 'Скрыто' : getAdminDisplayName()) + '\\nПользователю показано поле для ответа и кнопка отправки.');
+        commandMessage('Уведомление отправлено', 'Пользователь: ' + target + '\nИмя администратора: ' + (hiddenFlag === 'no' ? 'Скрыто' : getAdminDisplayName()) + '\nПользователю показано поле для ответа и кнопка отправки.');
         return;
       }
       if (command === '/kick') {
