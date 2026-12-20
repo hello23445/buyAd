@@ -194,10 +194,10 @@ function adminRestrictionCommand_(admin, payload) {
   };
   const type = types[command];
   if (!type) throw new Error('Неизвестный тип ограничения.');
-  if (!target || (!/^\\d+$/.test(target) && !/^[A-Za-z0-9_-]{8,64}$/.test(target))) {
+  if (!target || (!/^[0-9]+$/.test(target) && !/^[A-Za-z0-9_-]{8,64}$/.test(target))) {
     throw new Error('Укажите корректный Telegram ID или токен пользователя.');
   }
-  const targetType = /^\\d+$/.test(target) ? 'telegramId' : 'token';
+  const targetType = /^[0-9]+$/.test(target) ? 'telegramId' : 'token';
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
