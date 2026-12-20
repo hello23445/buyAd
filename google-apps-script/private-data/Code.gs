@@ -713,6 +713,9 @@ function submitAppeal_(user, userToken, payload) {
     });
     const requested = payload.punishment && typeof payload.punishment === 'object' ? payload.punishment : {};
     const requestedSource = String(requested.sourceList || '');
+    if (['BanForever', 'BlockedUsersTelegramID', 'BlockedUsersIPadresses'].includes(requestedSource)) {
+      throw new Error('Апелляцию на блокировку аккаунта можно подать только с экрана блокировки.');
+    }
     const requestedIdentifier = String(requested.targetIdentifier || '');
     const requestedWarningId = String(requested.warningId || '');
     const candidates = [
