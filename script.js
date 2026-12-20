@@ -1516,7 +1516,7 @@ function handlePendingUserNotification(notification) {
         return;
       }
       try {
-        const response = await window.BuyAdPrivateData.call('respondUserNotification', { notificationId: String(notification.id), answer });
+        const response = await window.BuyAdPrivateData.call('respondUserNotification', { notificationId: String(notification.id), answer, userToken: String(localStorage.getItem(LS.token) || '') });
         if (!response || response.ok !== true) throw new Error(response?.error || 'Не удалось отправить ответ.');
         activeUserNotificationId = '';
         openModal(lang === 'ru' ? 'Ответ отправлен' : 'Reply sent', lang === 'ru' ? 'Ваш ответ передан администрации.' : 'Your reply has been sent to the administration.');
