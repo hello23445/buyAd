@@ -6452,7 +6452,7 @@ document.addEventListener('click', (e) => {
     '/user_cblock': '/user_cblock Telegram_ID/Токен — Отключает платежи для выбранного пользователя.',
     '/user_cunblock': '/user_cunblock Telegram_ID/Токен — Включает платежи обратно.',
     '/user_notify': '/user_notify Telegram_ID/Токен Сообщение no/yes — Отправляет запрос на ответ с полем ввода и кнопкой отправки. no — имя администратора скрыто; yes — показывается.',
-    '/user_unnotify': '/user_unnotify Telegram_ID/Токен — Отменяет ожидающий запрос уведомления и поле ответа у пользователя.
+    '/user_unnotify': '/user_unnotify Telegram_ID/Токен — Отменяет ожидающий запрос уведомления и поле ответа у пользователя.'
   };
   let commandFormatTimer = null;
   function commandMessage(title, message, isError = false) {
