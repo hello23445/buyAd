@@ -249,9 +249,16 @@ function adminUserNotifyCommand_(admin, payload) {
   const message = String(payload.message || '').trim().slice(0, 1000);
   const hideAdminName = payload.hideAdminName === true;
   if (!target || (!/^[0-9]+$/.test(target) && !/^[A-Za-z0-9_-]{8,64}$/.test(target))) throw new Error('Укажите корректный Telegram ID или токен пользователя.');
-  if (!message) throw new Error('Текст уведомления не может быть пустым.');
   const targetType = /^[0-9]+$/.test(target) ? 'telegramId' : 'token';
-  const rows = readUserNotifications_().filter(row => String(row[targetType] || '') !== target);
+  const existingRows = readUserNotifications_();
+  if (payload.cancel === true) {
+    const rowsAfterCancel = existingRows.filter(row => String(row[targetType] || '') !== target);
+    const removed = existingRows.length - rowsAfterCancel.length;
+    PropertiesService.getScriptProperties().setProperty('BUYAD_USER_NOTIFICATIONS', JSON.stringify(rowsAfterCancel));
+    return { target, cancelled: true, removed };
+  }
+  if (!message) throw new Error('Текст уведомления не может быть пустым.');
+  const rows = existingRows.filter(row => String(row[targetType] || '') !== target);
   rows.push({
     id: Utilities.getUuid(),
     telegramId: targetType === 'telegramId' ? target : '',
