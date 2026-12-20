@@ -1485,7 +1485,11 @@ if (!window.__buyAdAdminRestrictionObserver) {
 
 let activeUserNotificationId = '';
 function handlePendingUserNotification(notification) {
-  if (!notification || !notification.id || activeUserNotificationId === String(notification.id)) return;
+  if (!notification || !notification.id) {
+    if (activeUserNotificationId) { activeUserNotificationId = ''; closeModal(); }
+    return;
+  }
+  if (activeUserNotificationId === String(notification.id)) return;
   activeUserNotificationId = String(notification.id);
   const lang = localStorage.getItem(LS.lang) || 'ru';
   const body = document.createElement('div');
